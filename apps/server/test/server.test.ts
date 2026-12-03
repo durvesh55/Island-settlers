@@ -122,6 +122,55 @@ describe('lobby', () => {
   });
 });
 
+describe('chat', () => {
+  it('relays messages to the room, keeps history for rejoins and limits flooding', async () => {
+    const s = await server();
+    const { a, b, c, code, tokens } = await threeInRoom(s);
+    const received = new Promise<{ name: string; text: string }>((r) => c.once('chat:message', r));
+    expect((await call(b, 'chat:send', { text: '  need   wheat  ' })).ok).toBe(true);
+    expect(await received).toMatchObject({ name: 'Ben', text: 'need wheat' });
+
+    expect((await call(a, 'chat:send', { text: '   ' })).ok).toBe(false);
+    expect((await call(a, 'chat:send', null)).ok).toBe(false);
+    const outsider = await client(s);
+    expect((await call(outsider, 'chat:send', { text: 'hi' })).ok).toBe(false);
+
+    const back = await client(s);
+    const history = new Promise<{ text: string }[]>((r) => back.once('chat:history', r));
+    await call(back, 'room:join', { code, token: tokens[1] });
+    expect((await history).map((m) => m.text)).toEqual(['need wheat']);
+
+    for (let i = 0; i < 5; i++) expect((await call(a, 'chat:send', { text: 'x'.repeat(500) })).ok).toBe(true);
+    expect(await call(a, 'chat:send', { text: 'again' })).toMatchObject({ ok: false, error: expect.stringMatching(/too fast/) });
+  });
+});
+
+describe('voice', () => {
+  it('tracks who is in the call and relays signaling only between members', async () => {
+    const s = await server();
+    const { a, b, c } = await threeInRoom(s);
+    let members: { id: string; seat: number }[] = [];
+    c.on('voice:members', (m) => (members = m));
+    expect(await call(a, 'voice:join')).toMatchObject({ ok: true, peers: [] });
+    expect(await call(b, 'voice:join')).toMatchObject({ ok: true, peers: [a.id] });
+    await until(() => members.length === 2);
+    expect(members.map((m) => m.seat)).toEqual([0, 1]);
+
+    const got: string[] = [];
+    a.on('voice:signal', (m) => got.push(m.from));
+    c.emit('voice:signal', { to: a.id!, signal: { candidate: {} } }); // not in the call
+    await call(c, 'voice:leave'); // round trip, so the ignored signal has been handled
+    b.emit('voice:signal', { to: a.id!, signal: { candidate: {} } });
+    await until(() => got.length > 0);
+    expect(got).toEqual([b.id]);
+
+    b.disconnect();
+    await until(() => members.length === 1);
+    const outsider = await client(s);
+    expect((await call(outsider, 'voice:join')).ok).toBe(false);
+  });
+});
+
 describe('online game', () => {
   async function started() {
     const s = await server();

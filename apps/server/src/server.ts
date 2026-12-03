@@ -135,6 +135,19 @@ export async function startServer(opts: ServerOptions = {}): Promise<RunningServ
     socket.on('room:newIsland', (ack) => withRoom(ack, (token, room) => room.newIsland(token)));
     socket.on('game:action', (action, ack) => withRoom(ack, (token, room) => room.act(token, action)));
 
+    socket.on('chat:send', (req, ack) => withRoom(ack, (token, room) => room.chat(token, req?.text)));
+
+    socket.on('voice:join', (ack) => {
+      const room = current();
+      if (!room || !socket.data.token) return fail(ack, 'You are not in a room');
+      done<{ peers: string[] }>(ack, { peers: room.voiceJoin(socket) });
+    });
+    socket.on('voice:leave', (ack) => {
+      current()?.voiceLeave(socket);
+      done(ack);
+    });
+    socket.on('voice:signal', (req) => current()?.voiceSignal(socket, String(req?.to), req?.signal));
+
     socket.on('disconnect', () => {
       const room = current();
       if (room) room.detach(socket);

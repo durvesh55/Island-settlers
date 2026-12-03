@@ -10,14 +10,17 @@ import {
   type LobbyView,
   type PlayerColor,
   type AILevel,
+  type ChatMessage,
+  type VoiceMember,
   type PlayerConfig,
 } from '@island/engine';
 import { getSocket, request } from '../lib/net';
 import { playSound, setMuted } from '../lib/sound';
+import { startVoice, stopVoice, setMicEnabled } from '../lib/voice';
 
 export type Screen = 'menu' | 'mode' | 'players' | 'game' | 'rules' | 'online' | 'lobby';
 export type GameMode = 'single' | 'local' | 'online';
-export type Panel = 'game' | 'trade' | 'build' | 'development' | 'rules';
+export type Panel = 'game' | 'trade' | 'build' | 'development' | 'chat' | 'rules';
 export type BuildMode = 'road' | 'settlement' | 'city';
 
 export interface Settings {
@@ -91,6 +94,15 @@ interface StoreState {
   setDevCardDialog: (d: 'yearOfPlenty' | 'monopoly' | null) => void;
 
   online: OnlineSession | null;
+  chat: ChatMessage[];
+  chatUnread: number;
+  sendChat: (text: string) => Promise<boolean>;
+  voice: 'off' | 'joining' | 'on';
+  micMuted: boolean;
+  voiceMembers: VoiceMember[];
+  joinVoice: () => Promise<void>;
+  leaveVoice: () => void;
+  toggleMic: () => void;
   createRoom: (name: string, avatar: number) => Promise<boolean>;
   joinRoom: (code: string, name: string, avatar: number) => Promise<boolean>;
   /** Reconnect to the room saved in this browser, if any. */
@@ -326,7 +338,18 @@ export const useGameStore = create<StoreState>((set, get) => {
       updateQueue.push(u);
       drainUpdates();
     });
+    socket.on('chat:history', (chat) => set({ chat, chatUnread: 0 }));
+    socket.on('chat:message', (message) => {
+      const { online, panel, chat } = get();
+      if (!online) return;
+      const mine = message.color === online.lobby?.seats[online.seat]?.color;
+      const unseen = panel !== 'chat' && !mine;
+      set((st) => ({ chat: [...chat, message].slice(-50), chatUnread: unseen ? st.chatUnread + 1 : st.chatUnread }));
+      if (unseen) playSound('click');
+    });
+    socket.on('voice:members', (voiceMembers) => set({ voiceMembers }));
     socket.on('room:closed', (reason) => {
+      endVoice();
       save(ONLINE_KEY, null);
       if (get().online) {
         set({ online: null, screen: 'online', game: null, mode: 'online' });
@@ -334,6 +357,8 @@ export const useGameStore = create<StoreState>((set, get) => {
       }
     });
     socket.on('disconnect', () => {
+      if (get().voice !== 'off') get().pushToast('Voice chat disconnected. Join again once you are back.', 'info');
+      endVoice();
       const online = get().online;
       if (online) set({ online: { ...online, connection: 'offline' } });
     });
@@ -375,10 +400,40 @@ export const useGameStore = create<StoreState>((set, get) => {
     return res.ok;
   };
 
+  const endVoice = () => {
+    stopVoice();
+    set({ voice: 'off', micMuted: false });
+  };
+
   type Joined = { code: string; seat: number; token: string };
 
   return {
     online: null,
+    chat: [],
+    chatUnread: 0,
+    sendChat: (text) => roomRequest('chat:send', { text }),
+    voice: 'off',
+    micMuted: false,
+    voiceMembers: [],
+    joinVoice: async () => {
+      if (get().voice !== 'off') return;
+      set({ voice: 'joining', micMuted: false });
+      const error = await startVoice();
+      if (get().voice !== 'joining') return; // left while connecting
+      if (error) {
+        endVoice();
+        get().pushToast(error, 'error');
+      } else set({ voice: 'on' });
+    },
+    leaveVoice: () => {
+      void request('voice:leave');
+      endVoice();
+    },
+    toggleMic: () => {
+      const micMuted = !get().micMuted;
+      setMicEnabled(!micMuted);
+      set({ micMuted });
+    },
     createRoom: async (name, avatar) => {
       wireSocket();
       const res = await request<Joined>('room:create', { name, avatar });
@@ -431,6 +486,7 @@ export const useGameStore = create<StoreState>((set, get) => {
       return true;
     },
     leaveRoom: () => {
+      endVoice();
       void request('room:leave');
       save(ONLINE_KEY, null);
       window.clearTimeout(rollTimer);
@@ -465,7 +521,7 @@ export const useGameStore = create<StoreState>((set, get) => {
 
     setScreen: (screen) => set({ screen }),
     setMode: (mode) => set({ mode }),
-    togglePanel: (p) => set((s) => ({ panel: s.panel === p ? null : p })),
+    togglePanel: (p) => set((s) => ({ panel: s.panel === p ? null : p, chatUnread: p === 'chat' ? 0 : s.chatUnread })),
     closePanel: () => set({ panel: null }),
     setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
     updateSettings: (patch) => {
@@ -530,6 +586,7 @@ export const useGameStore = create<StoreState>((set, get) => {
     quitToMenu: () => {
       if (get().mode === 'online') {
         // keep the saved seat so the main menu can offer to rejoin
+        endVoice();
         void request('room:leave');
         window.clearTimeout(rollTimer);
         updateQueue = [];

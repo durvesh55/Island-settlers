@@ -1,6 +1,7 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import {
   applyAction,
+  CHAT_MAX_LENGTH,
   chooseAIAction,
   createGame,
   MAX_PLAYERS,
@@ -16,12 +17,14 @@ import {
   totalVictoryPoints,
   type AILevel,
   type AIMemory,
+  type ChatMessage,
   type ClientToServerEvents,
   type GameAction,
   type GameEvent,
   type LobbyView,
   type PlayerColor,
   type ServerToClientEvents,
+  type VoiceSignal,
 } from '@island/engine';
 import type { Socket } from 'socket.io';
 import type { RoomRecord, RoomStore, StoredSeat } from './store';
@@ -30,6 +33,10 @@ export type GameSocket = Socket<ClientToServerEvents, ServerToClientEvents, Reco
 
 const BOT_NAMES = ['Ottilie', 'Maren', 'Tobin', 'Sela', 'Brann', 'Ivo'];
 const MAX_AVATAR = 5;
+const CHAT_HISTORY = 50;
+/** Each seat may send CHAT_BURST messages per CHAT_WINDOW_MS. */
+const CHAT_BURST = 5;
+const CHAT_WINDOW_MS = 5000;
 
 export interface RoomOptions {
   store: RoomStore;
@@ -54,6 +61,12 @@ export class Room {
   private memos: AIMemory[] = [];
   private saving: Promise<void> = Promise.resolve();
   closed = false;
+  /** Chat lives in memory only: it is lost if the server restarts or evicts the room. */
+  private messages: ChatMessage[] = [];
+  private chatSeq = 0;
+  private chatTimes = new Map<string, number[]>();
+  /** socket id → socket, for everyone in the voice call. */
+  private voice = new Map<string, GameSocket>();
 
   constructor(
     public record: RoomRecord,
@@ -142,11 +155,14 @@ export class Room {
     socket.data.token = token;
     this.broadcastLobby();
     this.sendGame(socket, this.seatOf(token), []);
+    socket.emit('chat:history', this.messages);
+    socket.emit('voice:members', this.voiceMembers());
   }
 
   detach(socket: GameSocket): void {
     const token = socket.data.token;
     if (!token) return;
+    this.voiceLeave(socket);
     this.sockets.get(token)?.delete(socket);
     if (this.sockets.get(token)?.size === 0) this.sockets.delete(token);
     socket.data.code = undefined;
@@ -156,11 +172,58 @@ export class Room {
 
   private kick(token: string, reason: string): void {
     for (const socket of this.sockets.get(token) ?? []) {
+      this.voiceLeave(socket);
       socket.emit('room:closed', reason);
       socket.data.code = undefined;
       socket.data.token = undefined;
     }
     this.sockets.delete(token);
+  }
+
+  /* ───────────── chat ───────────── */
+
+  chat(token: string, text: unknown): string | null {
+    const seat = this.record.seats[this.seatOf(token)];
+    if (!seat) return 'You are not in this room';
+    const clean = typeof text === 'string' ? text.replace(/\s+/g, ' ').trim().slice(0, CHAT_MAX_LENGTH) : '';
+    if (!clean) return 'Type a message first';
+    const now = Date.now();
+    const recent = (this.chatTimes.get(token) ?? []).filter((t) => now - t < CHAT_WINDOW_MS);
+    if (recent.length >= CHAT_BURST) return 'You are sending messages too fast';
+    this.chatTimes.set(token, [...recent, now]);
+    const message: ChatMessage = { id: ++this.chatSeq, name: seat.name, color: seat.color, text: clean };
+    this.messages = [...this.messages, message].slice(-CHAT_HISTORY);
+    this.eachSocket((socket) => socket.emit('chat:message', message));
+    return null;
+  }
+
+  /* ───────────── voice ───────────── */
+
+  private voiceMembers() {
+    return [...this.voice.values()].map((s) => ({ id: s.id, seat: this.seatOf(s.data.token) }));
+  }
+
+  private broadcastVoice(): void {
+    const members = this.voiceMembers();
+    this.eachSocket((socket) => socket.emit('voice:members', members));
+  }
+
+  /** Add a socket to the call and return the ids of those already in it. */
+  voiceJoin(socket: GameSocket): string[] {
+    const peers = [...this.voice.keys()].filter((id) => id !== socket.id);
+    this.voice.set(socket.id, socket);
+    this.broadcastVoice();
+    return peers;
+  }
+
+  voiceLeave(socket: GameSocket): void {
+    if (this.voice.delete(socket.id)) this.broadcastVoice();
+  }
+
+  /** Pass a signaling message between two members of this room's call. */
+  voiceSignal(from: GameSocket, to: string, signal: VoiceSignal): void {
+    if (!this.voice.has(from.id) || !signal || typeof signal !== 'object') return;
+    this.voice.get(to)?.emit('voice:signal', { from: from.id, signal });
   }
 
   /* ───────────── lobby ───────────── */

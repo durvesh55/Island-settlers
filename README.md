@@ -122,6 +122,11 @@ packages/engine/src/online.ts  Per-player redaction and the shared message types
 - **Reconnection.** Joining gives the browser a secret seat token, kept in `localStorage`. Reconnecting
   with it reclaims the seat, even after a server restart if a database is configured.
 
+- **Chat and voice.** Online games have a **Chat** tab with text chat and an optional voice call.
+  Chat history (last 50 messages) is kept in server memory only. Voice is peer-to-peer WebRTC: the
+  server relays the connection setup, never the audio, so players in the call can see each other's IP
+  addresses. Microphones need HTTPS (or localhost).
+
 Environment variables:
 
 | Variable | Default | Purpose |
@@ -131,6 +136,7 @@ Environment variables:
 | `PGSSL` | auto | `1` forces TLS (auto-on for Supabase URLs and `sslmode=require`) |
 | `BOT_DELAY_MS` | `900` | Pause before computer players act |
 | `CORS_ORIGINS` | unset | Comma-separated origins, if the client is hosted elsewhere |
+| `VITE_ICE_SERVERS` | Google STUN | Build-time: JSON array of ICE servers; add a TURN server if voice fails on strict networks |
 | `VITE_SERVER_URL` | same origin | Build-time: where the client connects, if the server is elsewhere |
 
 To deploy, run `npm start` on any Node 20+ host that supports WebSockets (Render, Railway, Fly.io, a

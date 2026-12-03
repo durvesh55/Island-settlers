@@ -27,6 +27,26 @@ export const TradeIcon = (p: P) => (
     <path d="M20 16H6l3.5 3.5" />
   </svg>
 );
+export const ChatIcon = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M4 5h16v11H10l-4.5 4v-4H4z" />
+  </svg>
+);
+export const MicIcon = (p: P) => (
+  <svg {...base(p)}>
+    <rect x="9" y="3" width="6" height="11" rx="3" />
+    <path d="M5.5 11a6.5 6.5 0 0 0 13 0" />
+    <path d="M12 17.5V21" />
+  </svg>
+);
+export const MicOffIcon = (p: P) => (
+  <svg {...base(p)}>
+    <rect x="9" y="3" width="6" height="11" rx="3" />
+    <path d="M5.5 11a6.5 6.5 0 0 0 13 0" />
+    <path d="M12 17.5V21" />
+    <path d="M4 3l16 18" />
+  </svg>
+);
 export const HammerIcon = (p: P) => (
   <svg {...base(p)}>
     <path d="m14 6 4 4" />

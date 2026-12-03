@@ -71,6 +71,7 @@ export function MainMenu() {
           <GearIcon width={20} height={20} /> Settings
         </button>
       </div>
+      <p className="rounded-full bg-wood-950/70 px-4 py-1 text-sm text-parchment-200 backdrop-blur-sm">Developed by Durvesh</p>
     </motion.div>
   );
 }

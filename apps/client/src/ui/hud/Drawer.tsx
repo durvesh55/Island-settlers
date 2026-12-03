@@ -15,6 +15,7 @@ import { RulesContent } from '../RulesContent';
 import { DevHand } from './DevCards';
 import { TradePanel } from './TradePanel';
 import { BuildMenu } from './BuildMenu';
+import { ChatPanel } from './ChatPanel';
 import { possessive } from '../../lib/text';
 
 const TITLES: Record<Panel, string> = {
@@ -22,6 +23,7 @@ const TITLES: Record<Panel, string> = {
   trade: 'Trade',
   build: 'Build',
   development: 'Development Cards',
+  chat: 'Chat',
   rules: 'Rules',
 };
 
@@ -123,6 +125,7 @@ function GamePanel({ game }: { game: GameState }) {
           ))}
         </ol>
       </Section>
+      <p className="text-center text-xs text-parchment-300/70">Developed by Durvesh</p>
     </>
   );
 }
@@ -209,11 +212,12 @@ export function Drawer({ game }: { game: GameState }) {
               <CloseIcon />
             </button>
           </header>
-          <div className="scroll-thin flex-1 overflow-y-auto px-4 py-4 text-parchment-100">
+          <div className={`px-4 py-4 text-parchment-100 ${panel === 'chat' ? 'flex min-h-0 flex-1 flex-col' : 'scroll-thin flex-1 overflow-y-auto'}`}>
             {panel === 'game' && <GamePanel game={game} />}
             {panel === 'trade' && <TradePanel game={game} />}
             {panel === 'build' && <BuildPanel game={game} />}
             {panel === 'development' && <DevelopmentPanel game={game} />}
+            {panel === 'chat' && <ChatPanel />}
             {panel === 'rules' && <RulesContent />}
           </div>
         </motion.aside>

@@ -157,3 +157,8 @@ Deliberate departures:
 - In pass-and-play, each player answers a trade offer on the shared screen, so with hidden hands
   the other players can see the answers. Online play keeps answers private.
 - Online, a game waits for a disconnected player to return; there is no turn timer yet.
+
+## Added 2026-12-04
+
+- Online text chat and voice call (Chat tab), "Developed by Durvesh" credit. Checked in two Chrome
+  windows on one machine with fake microphones; not yet tried across two networks or on a phone.

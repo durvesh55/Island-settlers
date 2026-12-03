@@ -1,22 +1,25 @@
 import { motion } from 'framer-motion';
 import { playSound } from '../../lib/sound';
 import { useGameStore, type Panel } from '../../store/useGameStore';
-import { BookIcon, CardsIcon, HammerIcon, HomeIcon, TradeIcon } from '../icons';
+import { BookIcon, CardsIcon, ChatIcon, HammerIcon, HomeIcon, TradeIcon } from '../icons';
 
 const ITEMS: { id: Panel; label: string; Icon: typeof HomeIcon }[] = [
   { id: 'game', label: 'Game', Icon: HomeIcon },
   { id: 'trade', label: 'Trade', Icon: TradeIcon },
   { id: 'build', label: 'Build', Icon: HammerIcon },
   { id: 'development', label: 'Development', Icon: CardsIcon },
+  { id: 'chat', label: 'Chat', Icon: ChatIcon },
   { id: 'rules', label: 'Rules', Icon: BookIcon },
 ];
 
 export function SideNav() {
   const panel = useGameStore((s) => s.panel);
   const togglePanel = useGameStore((s) => s.togglePanel);
+  const online = useGameStore((s) => s.mode === 'online');
+  const unread = useGameStore((s) => s.chatUnread);
   return (
     <nav className="panel-wood flex flex-row gap-1 p-1.5 lg:flex-col">
-      {ITEMS.map(({ id, label, Icon }) => {
+      {ITEMS.filter((item) => online || item.id !== 'chat').map(({ id, label, Icon }) => {
         const active = panel === id;
         return (
           <button
@@ -39,6 +42,11 @@ export function SideNav() {
             )}
             <Icon className="relative" />
             <span className="relative hidden lg:inline">{label}</span>
+            {id === 'chat' && unread > 0 && (
+              <span className="absolute -right-1 -top-1 min-w-[18px] rounded-full bg-red-600 px-1 text-center font-sans text-xs text-white" aria-label={`${unread} unread messages`}>
+                {unread > 9 ? '9+' : unread}
+              </span>
+            )}
           </button>
         );
       })}

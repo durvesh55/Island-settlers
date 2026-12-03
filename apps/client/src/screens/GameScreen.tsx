@@ -13,6 +13,7 @@ import { StatusBanner } from '../ui/hud/StatusBanner';
 import { TopBar } from '../ui/hud/TopBar';
 import { TurnControls } from '../ui/hud/TurnControls';
 import { TurnModals } from '../ui/hud/TurnModals';
+import { MicButton } from '../ui/hud/VoiceControls';
 import { DevCardDialog, DevCardReveal } from '../ui/hud/DevCards';
 import { UsersIcon } from '../ui/icons';
 import { Logo } from '../ui/Logo';
@@ -54,6 +55,7 @@ export function GameScreen() {
         {/* top right: turn, dice, controls */}
         <div className="pointer-events-auto absolute right-3 top-3 flex items-center gap-2 sm:right-4 sm:top-4">
           <TopBar game={game} />
+          <MicButton />
           <button className="icon-btn xl:hidden" title="Players & build" onClick={() => setShowSide((v) => !v)}>
             <UsersIcon />
           </button>

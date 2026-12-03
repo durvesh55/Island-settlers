@@ -93,7 +93,35 @@ export interface GameUpdate {
   seq: number;
 }
 
+export const CHAT_MAX_LENGTH = 200;
+
+export interface ChatMessage {
+  /** Increases by one with every message in the room. */
+  id: number;
+  name: string;
+  color: PlayerColor;
+  text: string;
+}
+
+/** A browser that is in the room's voice call. */
+export interface VoiceMember {
+  /** Connection id, used to address signaling messages. */
+  id: string;
+  seat: number;
+}
+
+/** WebRTC connection setup, relayed between two browsers. The server never reads or carries audio. */
+export interface VoiceSignal {
+  description?: { type: 'offer' | 'answer' | 'pranswer' | 'rollback'; sdp?: string };
+  candidate?: { candidate?: string; sdpMid?: string | null; sdpMLineIndex?: number | null; usernameFragment?: string | null };
+}
+
 export interface ClientToServerEvents {
+  /** Answers with the members already in the call; the newcomer connects to each of them. */
+  'voice:join': (ack: Ack<{ peers: string[] }>) => void;
+  'voice:leave': (ack?: Ack) => void;
+  'voice:signal': (req: { to: string; signal: VoiceSignal }) => void;
+  'chat:send': (req: { text: string }, ack: Ack) => void;
   'room:create': (req: { name: string; avatar: number }, ack: Ack<JoinResult>) => void;
   'room:join': (req: { code: string; name?: string; avatar?: number; token?: string }, ack: Ack<JoinResult>) => void;
   'room:leave': (ack?: Ack) => void;
@@ -108,6 +136,11 @@ export interface ClientToServerEvents {
 export interface ServerToClientEvents {
   'room:lobby': (lobby: LobbyView) => void;
   'game:update': (update: GameUpdate) => void;
+  'chat:message': (message: ChatMessage) => void;
+  'voice:members': (members: VoiceMember[]) => void;
+  'voice:signal': (message: { from: string; signal: VoiceSignal }) => void;
+  /** Recent messages, sent when this browser joins or reconnects. */
+  'chat:history': (messages: ChatMessage[]) => void;
   /** This browser lost its seat (removed by the host, or the room closed). */
   'room:closed': (reason: string) => void;
 }
