@@ -1,4 +1,4 @@
-import { viewerId } from '../../lib/viewer';
+import { isSpectating, viewerId } from '../../lib/viewer';
 import { AnimatePresence, motion } from 'framer-motion';
 import { devCardTotal, handSize, longestRoadLength, publicVictoryPoints, RESOURCES, type GameState, type Player } from '@island/engine';
 import { PLAYER_PALETTE } from '../../lib/colors';
@@ -143,7 +143,7 @@ export function PlayerPanels({ game }: { game: GameState }) {
           game={game}
           player={p}
           active={p.id === game.currentPlayer}
-          revealed={(revealHands && game.viewer === undefined) || p.id === viewerId(game) || game.phase === 'gameOver'}
+          revealed={(revealHands && game.viewer === undefined) || isSpectating(game) || p.id === viewerId(game) || game.phase === 'gameOver'}
         />
       ))}
     </div>

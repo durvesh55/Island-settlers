@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { AI_LEVELS, MAX_PLAYERS, MIN_PLAYERS, PLAYER_COLORS, ROOM_CODE_LENGTH, type AILevel } from '@island/engine';
+import { AI_LEVELS, MAX_PLAYERS, MIN_PLAYERS, PLAYER_COLORS, ROOM_CODE_LENGTH, SPECTATOR, type AILevel } from '@island/engine';
 import { PLAYER_PALETTE } from '../lib/colors';
 import { playSound } from '../lib/sound';
 import { useGameStore } from '../store/useGameStore';
 import { Avatar, AVATAR_COUNT } from '../ui/Avatar';
-import { BackIcon, PlayIcon, UsersIcon } from '../ui/icons';
+import { BackIcon, EyeIcon, PlayIcon, UsersIcon } from '../ui/icons';
 
 const fade = {
   initial: { opacity: 0, y: 16 },
@@ -37,20 +37,22 @@ export function OnlineHome() {
   const setScreen = useGameStore((s) => s.setScreen);
   const createRoom = useGameStore((s) => s.createRoom);
   const joinRoom = useGameStore((s) => s.joinRoom);
+  const watchRoom = useGameStore((s) => s.watchRoom);
   const [name, setName] = useState(loadName);
   const [avatar, setAvatar] = useState(0);
   const [code, setCode] = useState('');
-  const [busy, setBusy] = useState<'create' | 'join' | null>(null);
+  const [busy, setBusy] = useState<'create' | 'join' | 'watch' | null>(null);
   const nameOk = name.trim().length > 0;
   const codeOk = code.length === ROOM_CODE_LENGTH;
 
-  const run = async (kind: 'create' | 'join') => {
+  const run = async (kind: 'create' | 'join' | 'watch') => {
     if (!nameOk || busy) return;
     playSound('click');
     saveName(name.trim());
     setBusy(kind);
     if (kind === 'create') await createRoom(name.trim(), avatar);
-    else await joinRoom(code, name.trim(), avatar);
+    else if (kind === 'join') await joinRoom(code, name.trim(), avatar);
+    else await watchRoom(code, name.trim());
     setBusy(null);
   };
 
@@ -96,9 +98,15 @@ export function OnlineHome() {
               aria-label="Room code"
               className="mt-2 block w-full rounded-lg border border-white/15 bg-black/30 px-3 py-2 text-center font-mono text-xl tracking-[0.3em] text-parchment-50 outline-none focus:border-gold-400"
             />
-            <button className="btn-wood mt-3 w-full" disabled={!nameOk || !codeOk || busy !== null} onClick={() => run('join')}>
-              <PlayIcon width={16} height={16} /> {busy === 'join' ? 'Joining…' : 'Join'}
-            </button>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <button className="btn-wood" disabled={!nameOk || !codeOk || busy !== null} onClick={() => run('join')} title="Take a seat and play">
+                <PlayIcon width={16} height={16} /> {busy === 'join' ? 'Joining…' : 'Join'}
+              </button>
+              <button className="btn-wood" disabled={!nameOk || !codeOk || busy !== null} onClick={() => run('watch')} title="Watch without playing, even mid-game">
+                <EyeIcon width={16} height={16} /> {busy === 'watch' ? 'Opening…' : 'Watch'}
+              </button>
+            </div>
+            <p className="mt-2 text-xs text-parchment-300/70">Spectators see every hand, read the chat and can join voice, at any point in the game.</p>
           </section>
         </div>
         {!nameOk && <p className="mt-3 text-sm text-parchment-300/70">Enter your name to create or join a room.</p>}
@@ -130,6 +138,8 @@ export function LobbyScreen() {
   const seats = lobby?.seats ?? [];
   const me = seats.find((s) => s.seat === online.seat);
   const isHost = !!me?.isHost;
+  const spectating = online.seat === SPECTATOR;
+  const watchers = lobby?.spectators ?? [];
   const full = seats.length >= MAX_PLAYERS;
   const canStart = seats.length >= MIN_PLAYERS;
 
@@ -150,7 +160,11 @@ export function LobbyScreen() {
           <div>
             <h1 className="font-display text-4xl text-parchment-50">Waiting room</h1>
             <p className="mt-1 text-parchment-200/85">
-              {isHost ? 'Share the code with friends. Start when 3–4 settlers are seated.' : 'The host will start the game when everyone is ready.'}
+              {spectating
+                ? "You're watching this room. The game appears here as soon as the host starts it."
+                : isHost
+                  ? 'Share the code with friends. Start when 3–6 settlers are seated.'
+                  : 'The host will start the game when everyone is ready.'}
             </p>
           </div>
           <button onClick={copy} className="rounded-xl border-2 border-gold-500/60 bg-black/40 px-4 py-2 text-center transition hover:border-gold-300" title="Copy room code">
@@ -216,6 +230,12 @@ export function LobbyScreen() {
           ))}
         </ul>
 
+        {watchers.length > 0 && (
+          <p className="mt-3 flex items-center gap-1.5 text-sm text-parchment-200/85">
+            <EyeIcon width={16} height={16} /> Watching: {watchers.join(', ')}
+          </p>
+        )}
+
         {isHost && !full && (
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <select
@@ -239,7 +259,7 @@ export function LobbyScreen() {
 
         <div className="mt-6 flex flex-wrap justify-between gap-3">
           <button className="btn-wood" onClick={leaveRoom}>
-            <BackIcon width={18} height={18} /> Leave room
+            <BackIcon width={18} height={18} /> {spectating ? 'Stop watching' : 'Leave room'}
           </button>
           {isHost && (
             <button className="btn-primary" disabled={!canStart} onClick={() => start()} title={canStart ? 'Start the game' : `Seat at least ${MIN_PLAYERS} players`}>

@@ -6,12 +6,11 @@ export function VoiceBar() {
   const voice = useGameStore((s) => s.voice);
   const muted = useGameStore((s) => s.micMuted);
   const members = useGameStore((s) => s.voiceMembers);
-  const seats = useGameStore((s) => s.online?.lobby?.seats);
   const connected = useGameStore((s) => s.online?.connection === 'connected');
   const join = useGameStore((s) => s.joinVoice);
   const leave = useGameStore((s) => s.leaveVoice);
   const toggleMic = useGameStore((s) => s.toggleMic);
-  const names = members.map((m) => seats?.[m.seat]?.name).filter(Boolean);
+  const names = members.map((m) => (m.seat < 0 ? `${m.name} (watching)` : m.name));
 
   return (
     <div className="mb-3 shrink-0 border-b border-gold-600/30 pb-3">

@@ -1,4 +1,5 @@
 import { motion } from 'framer-motion';
+import { SPECTATOR } from '@island/engine';
 import { playSound } from '../../lib/sound';
 import { useGameStore, type Panel } from '../../store/useGameStore';
 import { BookIcon, CardsIcon, ChatIcon, HammerIcon, HomeIcon, TradeIcon } from '../icons';
@@ -17,9 +18,11 @@ export function SideNav() {
   const togglePanel = useGameStore((s) => s.togglePanel);
   const online = useGameStore((s) => s.mode === 'online');
   const unread = useGameStore((s) => s.chatUnread);
+  // spectators have nothing to trade or build
+  const spectating = useGameStore((s) => s.online?.seat === SPECTATOR);
   return (
     <nav className="panel-wood flex flex-row gap-1 p-1.5 lg:flex-col short:flex-col">
-      {ITEMS.filter((item) => online || item.id !== 'chat').map(({ id, label, Icon }) => {
+      {ITEMS.filter((item) => (online || item.id !== 'chat') && !(spectating && (item.id === 'trade' || item.id === 'build'))).map(({ id, label, Icon }) => {
         const active = panel === id;
         return (
           <button

@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import express from 'express';
 import { Server } from 'socket.io';
-import type { Ack, ClientToServerEvents, JoinResult, ServerToClientEvents } from '@island/engine';
+import { SPECTATOR, type Ack, type ClientToServerEvents, type JoinResult, type ServerToClientEvents } from '@island/engine';
 import { cleanName, RoomManager, type GameSocket } from './rooms';
 import { MemoryStore, type RoomStore } from './store';
 
@@ -104,6 +104,12 @@ export async function startServer(opts: ServerOptions = {}): Promise<RunningServ
           room.attach(socket, req.token);
           return done<JoinResult>(ack, { code: room.code, seat, token: req.token });
         }
+        // a returning spectator
+        if (room.isSpectator(req.token)) {
+          if (current() !== room) leaveCurrent();
+          room.attach(socket, req.token);
+          return done<JoinResult>(ack, { code: room.code, seat: SPECTATOR, token: req.token });
+        }
       }
       const name = cleanName(req?.name);
       if (!name) return fail(ack, 'Enter a name');
@@ -112,6 +118,22 @@ export async function startServer(opts: ServerOptions = {}): Promise<RunningServ
       leaveCurrent();
       room.attach(socket, added.token);
       done<JoinResult>(ack, { code: room.code, seat: room.seatOf(added.token), token: added.token });
+    });
+
+    socket.on('room:watch', async (req, ack) => {
+      const room = await rooms.get(req?.code);
+      if (!room) return fail(ack, 'No room with that code. Check the code and try again.');
+      let token = typeof req?.token === 'string' && room.isSpectator(req.token) ? req.token : null;
+      if (!token) {
+        const name = cleanName(req?.name);
+        if (!name) return fail(ack, 'Enter a name');
+        const added = room.addSpectator(name);
+        if ('error' in added) return fail(ack, added.error);
+        token = added.token;
+      }
+      if (current() !== room) leaveCurrent();
+      room.attach(socket, token);
+      done<JoinResult>(ack, { code: room.code, seat: SPECTATOR, token });
     });
 
     socket.on('room:leave', (ack) => {

@@ -60,7 +60,12 @@ function Controls({ variant, board }: { variant: 'menu' | 'game'; board: Board }
   const base = game ? BASE_CAMERA.game : BASE_CAMERA.menu;
 
   // Fit the island to the viewport width (portrait phones need the camera further back).
+  // Runs only when the island or the window changes: online, every move brings a fresh copy of the
+  // board object, and refitting on that would undo the player's zoom after each move.
+  const boardRef = useRef(board);
+  boardRef.current = board;
   useEffect(() => {
+    const board = boardRef.current;
     const controls = ref.current;
     if (!controls || !(camera instanceof THREE.PerspectiveCamera)) return;
     const target = new THREE.Vector3(...base.target);
@@ -83,7 +88,7 @@ function Controls({ variant, board }: { variant: 'menu' | 'game'; board: Board }
     controls.target.copy(target);
     controls.update();
     controls.saveState();
-  }, [camera, scene, size.width, size.height, base, game, board]);
+  }, [camera, scene, size.width, size.height, base, game, board.seed, board.size]);
 
   useEffect(() => {
     if (resetSeq > 0) ref.current?.reset();

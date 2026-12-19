@@ -171,6 +171,106 @@ describe('voice', () => {
   });
 });
 
+describe('spectators', () => {
+  it('watch from the lobby without taking a seat, and are listed for everyone', async () => {
+    const s = await server();
+    const { a, code } = await threeInRoom(s);
+    const w = await client(s);
+    expect(await call(w, 'room:watch', { code, name: '' })).toMatchObject({ ok: false, error: expect.stringMatching(/name/) });
+    expect(await call(w, 'room:watch', { code: 'ZZZZZ', name: 'Wes' })).toMatchObject({ ok: false, error: expect.stringMatching(/No room/) });
+    const res = await call(w, 'room:watch', { code: code.toLowerCase(), name: ' Wes ' });
+    expect(res).toMatchObject({ ok: true, seat: -1, code });
+    await until(() => a.lobby?.spectators.length === 1);
+    expect(a.lobby!.spectators).toEqual(['Wes']);
+    expect(a.lobby!.seats).toHaveLength(3);
+    expect(w.lobby!.you).toBe(-1);
+
+    // lobby controls are refused
+    expect((await call(w, 'room:start')).ok).toBe(false);
+    expect((await call(w, 'room:addBot', { level: 'easy' })).ok).toBe(false);
+    expect((await call(w, 'room:seat', { name: 'Hijack' })).ok).toBe(false);
+
+    // the game reaches spectators when the host starts it
+    expect((await call(a, 'room:start')).ok).toBe(true);
+    await until(() => w.game);
+    expect(w.game!.state.viewer).toBe(-1);
+
+    // leaving removes them from the list
+    await call(w, 'room:leave');
+    await until(() => a.lobby?.spectators.length === 0);
+  });
+
+  it('join mid-game, see every hand but not the deck or RNG, and cannot act', async () => {
+    const s = await server();
+    const { a, b, c, code } = await threeInRoom(s);
+    expect((await call(a, 'room:start')).ok).toBe(true);
+    await until(() => a.game && b.game && c.game);
+    // play the first setup placement so there is something to watch
+    const g = a.game!.state;
+    const active = [a, b, c][g.currentPlayer];
+    expect((await call(active, 'game:action', { type: 'PLACE_SETUP_SETTLEMENT', player: g.currentPlayer, vertex: validSetupSettlementSpots(g)[0] })).ok).toBe(true);
+
+    const w = await client(s);
+    expect(await call(w, 'room:watch', { code, name: 'Wes' })).toMatchObject({ ok: true, seat: -1 });
+    await until(() => w.game?.seq === a.game!.seq);
+    const view: GameState = w.game!.state;
+    expect(view.viewer).toBe(-1);
+    expect(view.rngState).toBe(0);
+    expect(new Set(view.devDeck)).toEqual(new Set(['knight']));
+    for (const p of view.players) {
+      expect(p.handCount).toBeUndefined(); // real hands, not counts
+      expect(p.devCardCount).toBeUndefined();
+    }
+    expect(Object.keys(view.buildings)).toHaveLength(1);
+
+    // spectators cannot move for anyone
+    const now = w.game!.state;
+    const road = validSetupRoadSpots(now)[0];
+    expect(await call(w, 'game:action', { type: 'PLACE_SETUP_ROAD', player: now.currentPlayer, edge: road })).toMatchObject({ ok: false });
+    expect(await call(w, 'game:action', { type: 'PLACE_SETUP_ROAD', player: -1, edge: road })).toMatchObject({ ok: false });
+
+    // and keep receiving live updates
+    const seq = w.game!.seq;
+    expect((await call(active, 'game:action', { type: 'PLACE_SETUP_ROAD', player: now.currentPlayer, edge: road })).ok).toBe(true);
+    await until(() => w.game!.seq === seq + 1);
+    expect(w.game!.state.roads[road]).toBe(now.currentPlayer);
+
+    // a spectator reconnects with their token and is still a spectator
+    const token = (await call(w, 'room:watch', { code, name: 'Wes' })).token as string;
+    w.disconnect();
+    const back = await client(s);
+    expect(await call(back, 'room:join', { code, token })).toMatchObject({ ok: true, seat: -1 });
+    await until(() => back.game);
+    expect(back.game!.state.viewer).toBe(-1);
+    expect(a.lobby!.seats).toHaveLength(3);
+  });
+
+  it('read chat but cannot send, and can join voice', async () => {
+    const s = await server();
+    const { a, code } = await threeInRoom(s);
+    const w = await client(s);
+    const history = new Promise<{ text: string }[]>((r) => w.once('chat:history', r));
+    await call(a, 'chat:send', { text: 'before' });
+    await call(w, 'room:watch', { code, name: 'Wes' });
+    expect((await history).map((m) => m.text)).toEqual(['before']);
+
+    const live = new Promise<{ text: string }>((r) => w.once('chat:message', r));
+    await call(a, 'chat:send', { text: 'hello' });
+    expect(await live).toMatchObject({ name: 'Ana', text: 'hello' });
+    expect(await call(w, 'chat:send', { text: 'hi' })).toMatchObject({ ok: false, error: expect.stringMatching(/Spectators/) });
+
+    let members: { seat: number; name: string }[] = [];
+    a.on('voice:members', (m) => (members = m));
+    expect((await call(a, 'voice:join')).ok).toBe(true);
+    expect(await call(w, 'voice:join')).toMatchObject({ ok: true, peers: [a.id] });
+    await until(() => members.length === 2);
+    expect(members).toEqual([
+      { id: a.id, seat: 0, name: 'Ana' },
+      { id: w.id, seat: -1, name: 'Wes' },
+    ]);
+  });
+});
+
 describe('online game', () => {
   async function started() {
     const s = await server();

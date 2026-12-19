@@ -15,13 +15,18 @@ export function devCardTotal(p: Player): number {
   return p.devCardCount ?? p.devCards.length + p.newDevCards.length;
 }
 
+/** The `seat` (and `GameState.viewer`) of someone watching an online room without playing. */
+export const SPECTATOR = -1;
+
 /**
- * The copy of the game a given seat is allowed to see online. Other players' resource cards and
+ * The copy of the game a given seat is allowed to see online. Spectators (seat SPECTATOR) see every
+ * hand, but like everyone else never the deck order or the RNG state. Other players' resource cards and
  * development cards become counts only, the deck's order is hidden, and the RNG state is removed
  * so nobody can predict dice or draws. When the game is over everything is revealed.
  */
 export function redactFor(state: GameState, seat: number | null): GameState {
   if (state.phase === 'gameOver') return { ...state, rngState: 0, viewer: seat ?? undefined };
+  if (seat === SPECTATOR) return { ...state, viewer: SPECTATOR, rngState: 0, devDeck: state.devDeck.map((): DevCardType => 'knight') };
   return {
     ...state,
     viewer: seat ?? undefined,
@@ -44,6 +49,7 @@ export function redactFor(state: GameState, seat: number | null): GameState {
 
 /** Hide event details that only the players involved may know. */
 export function redactEvents(events: GameEvent[], seat: number | null): GameEvent[] {
+  if (seat === SPECTATOR) return events;
   return events.map((e) => {
     if (e.type === 'devCardBought' && e.player !== seat) return { type: 'devCardBought', player: e.player };
     if (e.type === 'stolen' && e.thief !== seat && e.victim !== seat) return { ...e, resource: null };
@@ -72,12 +78,15 @@ export interface LobbyView {
   code: string;
   status: 'lobby' | 'playing' | 'finished';
   seats: SeatView[];
-  /** The receiving client's own seat. */
+  /** The receiving client's own seat, or SPECTATOR. */
   you: number;
+  /** Names of the people watching (connected right now). */
+  spectators: string[];
 }
 
 export interface JoinResult {
   code: string;
+  /** SPECTATOR for someone watching. */
   seat: number;
   /** Secret that lets this browser reclaim its seat after a disconnect. */
   token: string;
@@ -107,7 +116,9 @@ export interface ChatMessage {
 export interface VoiceMember {
   /** Connection id, used to address signaling messages. */
   id: string;
+  /** SPECTATOR for someone watching. */
   seat: number;
+  name: string;
 }
 
 /** WebRTC connection setup, relayed between two browsers. The server never reads or carries audio. */
@@ -124,6 +135,8 @@ export interface ClientToServerEvents {
   'chat:send': (req: { text: string }, ack: Ack) => void;
   'room:create': (req: { name: string; avatar: number }, ack: Ack<JoinResult>) => void;
   'room:join': (req: { code: string; name?: string; avatar?: number; token?: string }, ack: Ack<JoinResult>) => void;
+  /** Watch a room without taking a seat, in the lobby or mid-game. `token` resumes a previous watch. */
+  'room:watch': (req: { code: string; name?: string; token?: string }, ack: Ack<JoinResult>) => void;
   'room:leave': (ack?: Ack) => void;
   'room:seat': (req: { name?: string; avatar?: number; color?: PlayerColor }, ack: Ack) => void;
   'room:addBot': (req: { level: AILevel }, ack: Ack) => void;

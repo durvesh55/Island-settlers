@@ -84,6 +84,12 @@ export const UsersIcon = (p: P) => (
     <path d="M17 14.5c2.6 0 4.2 1.7 4.6 4.5" />
   </svg>
 );
+export const EyeIcon = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z" />
+    <circle cx="12" cy="12" r="3" />
+  </svg>
+);
 export const PlayIcon = (p: P) => (
   <svg {...base({ fill: 'currentColor', stroke: 'none', ...p })}>
     <path d="M7 4.5v15l12-7.5z" />

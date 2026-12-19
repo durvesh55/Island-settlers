@@ -1,4 +1,4 @@
-import { controlsTurn } from '../../lib/viewer';
+import { controlsTurn, isSpectating } from '../../lib/viewer';
 import { possessive } from '../../lib/text';
 import { AnimatePresence, motion } from 'framer-motion';
 import { validSetupRoadSpots, validSetupSettlementSpots, type GameState } from '@island/engine';
@@ -15,6 +15,10 @@ const BUILD_PROMPT: Record<BuildMode, { title: string; detail: string }> = {
 function promptFor(game: GameState, buildMode: BuildMode | null, rolling: boolean): { title: string; detail: string } {
   const p = game.players[game.currentPlayer];
   if (rolling) return { title: 'The dice are rolling…', detail: '' };
+  if (isSpectating(game) && game.phase !== 'gameOver') {
+    const waiting = game.phase === 'setup' ? 'placing their starting pieces' : game.phase === 'roll' ? 'about to roll' : game.phase === 'discard' ? 'waiting for discards' : 'taking their turn';
+    return { title: `Spectating — ${p.name} is ${waiting}`, detail: 'You see every hand. You can read the chat and join voice, but not play.' };
+  }
   if (!controlsTurn(game) && game.phase !== 'gameOver') {
     const waiting =
       game.phase === 'discard'

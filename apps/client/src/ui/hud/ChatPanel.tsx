@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CHAT_MAX_LENGTH } from '@island/engine';
+import { CHAT_MAX_LENGTH, SPECTATOR } from '@island/engine';
 import { PLAYER_PALETTE } from '../../lib/colors';
 import { useGameStore } from '../../store/useGameStore';
 import { VoiceBar } from './VoiceControls';
@@ -9,6 +9,8 @@ export function ChatPanel() {
   const chat = useGameStore((s) => s.chat);
   const sendChat = useGameStore((s) => s.sendChat);
   const connected = useGameStore((s) => s.online?.connection === 'connected');
+  const spectating = useGameStore((s) => s.online?.seat === SPECTATOR);
+  const watchers = useGameStore((s) => s.online?.lobby?.spectators ?? []);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const list = useRef<HTMLOListElement>(null);
@@ -42,6 +44,10 @@ export function ChatPanel() {
           </li>
         ))}
       </ol>
+      {watchers.length > 0 && <p className="mt-2 shrink-0 text-xs text-parchment-300/70">Watching: {watchers.join(', ')}</p>}
+      {spectating ? (
+        <p className="mt-3 shrink-0 rounded-lg border border-gold-600/30 bg-gold-500/10 px-3 py-2 text-sm text-parchment-200">Spectators can read the chat but not send messages.</p>
+      ) : (
       <form onSubmit={send} className="mt-3 flex shrink-0 gap-2">
         <input
           value={text}
@@ -56,6 +62,7 @@ export function ChatPanel() {
           Send
         </button>
       </form>
+      )}
     </>
   );
 }

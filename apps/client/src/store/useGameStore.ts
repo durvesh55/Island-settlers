@@ -106,6 +106,8 @@ interface StoreState {
   toggleMic: () => void;
   createRoom: (name: string, avatar: number) => Promise<boolean>;
   joinRoom: (code: string, name: string, avatar: number) => Promise<boolean>;
+  /** Watch a room without a seat (lobby or mid-game). */
+  watchRoom: (code: string, name: string) => Promise<boolean>;
   /** Reconnect to the room saved in this browser, if any. */
   rejoinRoom: () => Promise<boolean>;
   leaveRoom: () => void;
@@ -211,6 +213,8 @@ let rollTimer: number | undefined;
 let updateQueue: GameUpdate[] = [];
 let lastSeq = -1;
 let socketWired = false;
+/** The newest lobby from the server: it can arrive just before the join/watch answer, so keep it for enterRoom. */
+let lastLobby: LobbyView | null = null;
 
 const isBuildEvent = (e: GameEvent) => e.type === 'roadPlaced' || e.type === 'settlementPlaced' || e.type === 'cityBuilt';
 
@@ -330,6 +334,7 @@ export const useGameStore = create<StoreState>((set, get) => {
     socketWired = true;
     const socket = getSocket();
     socket.on('room:lobby', (lobby) => {
+      lastLobby = lobby;
       const online = get().online;
       if (online && online.code === lobby.code) set({ online: { ...online, lobby, seat: lobby.you } });
     });
@@ -381,7 +386,7 @@ export const useGameStore = create<StoreState>((set, get) => {
     save(ONLINE_KEY, { code, token });
     set((st) => ({
       mode: 'online',
-      online: { code, seat, token, lobby: st.online?.code === code ? st.online.lobby : null, connection: 'connected' },
+      online: { code, seat, token, lobby: lastLobby?.code === code ? lastLobby : st.online?.code === code ? st.online.lobby : null, connection: 'connected' },
       screen: keepGame && st.game ? 'game' : 'lobby',
       game: keepGame ? st.game : null,
       rolling: false,
@@ -453,6 +458,22 @@ export const useGameStore = create<StoreState>((set, get) => {
         return false;
       }
       enterRoom(res.code, res.seat, res.token);
+      return true;
+    },
+    watchRoom: async (code, name) => {
+      wireSocket();
+      // the server pushes a running game before it acks, so be in online mode already
+      window.clearTimeout(rollTimer);
+      updateQueue = [];
+      lastSeq = -1;
+      set({ mode: 'online', game: null, rolling: false, online: null });
+      const res = await request<Joined>('room:watch', { code, name });
+      if (!res.ok) {
+        set({ mode: 'online' });
+        get().pushToast(res.error, 'error');
+        return false;
+      }
+      enterRoom(res.code, res.seat, res.token, true);
       return true;
     },
     rejoinRoom: async () => {

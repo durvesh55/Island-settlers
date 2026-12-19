@@ -4,6 +4,7 @@ import { useAIController } from '../store/useAIController';
 import { useGameStore } from '../store/useGameStore';
 import { BoardCanvas } from '../three/BoardScene';
 import { BuildMenu } from '../ui/hud/BuildMenu';
+import { isSpectating } from '../lib/viewer';
 import { DevCardsPanel } from '../ui/hud/DevCardsPanel';
 import { Drawer } from '../ui/hud/Drawer';
 import { PlayerPanels } from '../ui/hud/PlayerPanels';
@@ -72,9 +73,11 @@ export function GameScreen() {
         >
           <PlayerPanels game={game} />
           <DevCardsPanel game={game} />
-          <div className="mt-auto">
-            <BuildMenu game={game} />
-          </div>
+          {!isSpectating(game) && (
+            <div className="mt-auto">
+              <BuildMenu game={game} />
+            </div>
+          )}
         </div>
 
         {/* bottom: resource hand */}

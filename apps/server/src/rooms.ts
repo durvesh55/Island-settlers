@@ -13,6 +13,7 @@ import {
   recordAIAction,
   redactEvents,
   redactFor,
+  SPECTATOR,
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
   totalVictoryPoints,
@@ -38,6 +39,7 @@ const CHAT_HISTORY = 50;
 /** Each seat may send CHAT_BURST messages per CHAT_WINDOW_MS. */
 const CHAT_BURST = 5;
 const CHAT_WINDOW_MS = 5000;
+const MAX_SPECTATORS = 20;
 
 export interface RoomOptions {
   store: RoomStore;
@@ -68,6 +70,8 @@ export class Room {
   private chatTimes = new Map<string, number[]>();
   /** socket id → socket, for everyone in the voice call. */
   private voice = new Map<string, GameSocket>();
+  /** token → name of everyone watching. In memory only: after a restart spectators simply watch again. */
+  private spectators = new Map<string, string>();
 
   constructor(
     public record: RoomRecord,
@@ -84,12 +88,17 @@ export class Room {
     return token ? this.record.seats.findIndex((s) => s.token === token) : -1;
   }
 
+  isSpectator(token: string | undefined): boolean {
+    return !!token && this.spectators.has(token);
+  }
+
   isConnected(token: string | null): boolean {
     return !!token && (this.sockets.get(token)?.size ?? 0) > 0;
   }
 
-  hasConnectedHumans(): boolean {
-    return this.record.seats.some((s) => this.isConnected(s.token));
+  /** Anyone (player or spectator) has a browser attached. */
+  hasConnections(): boolean {
+    return this.sockets.size > 0;
   }
 
   /* ───────────── persistence & broadcasting ───────────── */
@@ -122,12 +131,19 @@ export class Room {
         connected: s.isAI || this.isConnected(s.token),
         isHost: i === this.record.hostSeat,
       })),
+      spectators: [...this.spectators].filter(([token]) => this.isConnected(token)).map(([, name]) => name),
     };
+  }
+
+  /** The seat a token holds, SPECTATOR for a spectator, -2 for a stranger. */
+  private viewOf(token: string | undefined): number {
+    const seat = this.seatOf(token);
+    return seat >= 0 ? seat : this.isSpectator(token) ? SPECTATOR : -2;
   }
 
   private eachSocket(fn: (socket: GameSocket, seat: number) => void): void {
     for (const [token, set] of this.sockets) {
-      const seat = this.seatOf(token);
+      const seat = this.viewOf(token);
       for (const socket of set) fn(socket, seat);
     }
   }
@@ -155,7 +171,7 @@ export class Room {
     socket.data.code = this.code;
     socket.data.token = token;
     this.broadcastLobby();
-    this.sendGame(socket, this.seatOf(token), []);
+    this.sendGame(socket, this.viewOf(token), []);
     socket.emit('chat:history', this.messages);
     socket.emit('voice:members', this.voiceMembers());
   }
@@ -185,7 +201,7 @@ export class Room {
 
   chat(token: string, text: unknown): string | null {
     const seat = this.record.seats[this.seatOf(token)];
-    if (!seat) return 'You are not in this room';
+    if (!seat) return this.isSpectator(token) ? 'Spectators can read the chat but not send messages' : 'You are not in this room';
     const clean = typeof text === 'string' ? text.replace(/\s+/g, ' ').trim().slice(0, CHAT_MAX_LENGTH) : '';
     if (!clean) return 'Type a message first';
     const now = Date.now();
@@ -201,7 +217,11 @@ export class Room {
   /* ───────────── voice ───────────── */
 
   private voiceMembers() {
-    return [...this.voice.values()].map((s) => ({ id: s.id, seat: this.seatOf(s.data.token) }));
+    return [...this.voice.values()].map((s) => {
+      const seat = this.viewOf(s.data.token);
+      const name = seat >= 0 ? this.record.seats[seat].name : (this.spectators.get(s.data.token ?? '') ?? 'Spectator');
+      return { id: s.id, seat: seat >= 0 ? seat : SPECTATOR, name };
+    });
   }
 
   private broadcastVoice(): void {
@@ -231,6 +251,14 @@ export class Room {
 
   private freeColor(): PlayerColor | null {
     return PLAYER_COLORS.find((c) => !this.record.seats.some((s) => s.color === c)) ?? null;
+  }
+
+  /** Add someone who watches without a seat; allowed at any time, also mid-game. */
+  addSpectator(name: string): { token: string } | { error: string } {
+    if (this.spectators.size >= MAX_SPECTATORS) return { error: 'Too many people are already watching this room' };
+    const token = randomUUID();
+    this.spectators.set(token, name);
+    return { token };
   }
 
   /** Add a human seat. Returns its token, or an error. */
@@ -309,6 +337,10 @@ export class Room {
     const token = socket.data.token;
     const seat = this.seatOf(token);
     this.detach(socket);
+    if (this.isSpectator(token) && !this.isConnected(token ?? null)) {
+      this.spectators.delete(token!);
+      return;
+    }
     if (this.record.status !== 'lobby' || seat < 0 || this.isConnected(token ?? null)) return;
     this.dropSeat(seat, null);
     if (!this.record.seats.some((s) => !s.isAI)) this.close('Everyone left the room');
@@ -470,7 +502,7 @@ export class RoomManager {
   sweep(idleMs: number): void {
     const now = Date.now();
     for (const [code, room] of this.rooms) {
-      if (room.closed || (!room.hasConnectedHumans() && now - room.record.updatedAt > idleMs)) {
+      if (room.closed || (!room.hasConnections() && now - room.record.updatedAt > idleMs)) {
         room.suspend();
         this.rooms.delete(code);
       }
