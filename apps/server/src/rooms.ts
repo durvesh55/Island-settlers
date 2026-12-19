@@ -3,6 +3,7 @@ import {
   applyAction,
   CHAT_MAX_LENGTH,
   chooseAIAction,
+  withSettlementLimit,
   createGame,
   MAX_PLAYERS,
   MIN_PLAYERS,
@@ -458,6 +459,7 @@ export class RoomManager {
     if (live && !live.closed) return live;
     const record = await this.opts.store.load(code);
     if (!record) return null;
+    if (record.game) record.game = withSettlementLimit(record.game);
     const room = new Room(record, this.opts);
     this.rooms.set(code, room);
     room.scheduleBots(); // resume computer players after a restart

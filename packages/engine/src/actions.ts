@@ -81,8 +81,6 @@ function placeSetupRoad(state: GameState, player: number, edge: number): ActionR
     s.phase = 'roll';
     s.turn = 1;
     s.currentPlayer = setup.order[0];
-    s.turnLeader = setup.order[0];
-    s.pairedTurn = false;
     events.push({ type: 'setupComplete' });
     addLog(s, `Setup complete. ${s.players[s.currentPlayer].name} takes the first turn.`);
   } else {
@@ -278,7 +276,7 @@ function buildSettlement(state: GameState, player: number, vertex: number): Acti
   const err = requireMain(state);
   if (err) return fail(err);
   const p = state.players[player];
-  if (p.settlementsLeft <= 0) return fail('You have no settlements left — upgrade one to a city');
+  if (p.settlementsLeft <= 0) return fail('All 5 settlements are used — you can only upgrade them to cities');
   if (!canAfford(p.resources, BUILD_COSTS.settlement)) return fail('A settlement costs 1 wood, 1 brick, 1 wool and 1 wheat');
   if (!state.board.vertices[vertex]) return fail('That corner does not exist');
   if (!satisfiesDistanceRule(state, vertex)) return fail('Too close to another settlement (distance rule)');
@@ -304,18 +302,12 @@ function buildCity(state: GameState, player: number, vertex: number): ActionResu
   const s = cloneState(state);
   payCost(s, player, 'city');
   const sp = s.players[player];
-  sp.citiesLeft--;
-  sp.settlementsLeft++; // the settlement piece returns to the supply
+  sp.citiesLeft--; // house rule: the settlement piece is NOT returned, so 5 settlements is the limit for the whole game
   s.buildings[vertex] = { owner: player, kind: 'city' };
   addLog(s, `${p.name} upgraded a settlement to a city.`, player);
   const events: GameEvent[] = [{ type: 'cityBuilt', player, vertex }];
   checkWin(s, events);
   return { ok: true, state: s, events };
-}
-
-/** Player 2 of the paired players rule: the third player to the left of Player 1. */
-export function pairedPartner(state: GameState, leader: number = state.turnLeader ?? state.currentPlayer): number {
-  return (leader + 3) % state.players.length;
 }
 
 function endTurn(state: GameState, player: number): ActionResult {
@@ -325,28 +317,14 @@ function endTurn(state: GameState, player: number): ActionResult {
   const p = s.players[player];
   p.devCards.push(...p.newDevCards); // cards bought this turn become playable on your next Action phase
   p.newDevCards = [];
-  const leader = s.turnLeader ?? player;
-  let next: number;
-  if (s.paired && !s.pairedTurn) {
-    // 5–6 players: Player 1 is done — Player 2 now takes an Action phase (no dice, no trading with players).
-    next = pairedPartner(s, leader);
-    s.turnLeader = leader;
-    s.pairedTurn = true;
-    s.phase = 'main';
-  } else {
-    // Pass the dice (and the Player 1 / Player 2 markers) to the left.
-    next = (leader + 1) % s.players.length;
-    s.turnLeader = next;
-    s.pairedTurn = false;
-    s.phase = 'roll';
-  }
+  const next = (player + 1) % s.players.length;
+  s.phase = 'roll';
   s.currentPlayer = next;
   s.resumePhase = 'main';
   s.devCardPlayedThisTurn = false;
   s.tradeOffer = null;
   s.turn++;
   addLog(s, `${p.name} ended their turn.`, player);
-  if (s.pairedTurn) addLog(s, `${s.players[next].name} (Player 2) takes an Action phase — no dice roll and no trading with other players.`, next);
   const events: GameEvent[] = [{ type: 'turnEnded', player, next }];
   // Official rule: points reached off-turn (e.g. a Longest Route change) are claimed on your own turn.
   checkWin(s, events);

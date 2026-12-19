@@ -1,14 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyAction,
-  applyDiceResult,
   axialDistance,
   BOARD_RULES,
   chooseAIAction,
   createGame,
   generateBoard,
   newAIMemory,
-  pairedPartner,
   pendingAIPlayers,
   PIECE_LIMITS,
   PLAYER_COLORS,
@@ -19,7 +17,7 @@ import {
   type GameState,
   type PlayerConfig,
 } from '../src';
-import { deepClone, must, playedSetup, setHand, totalResources } from './helpers';
+import { must, playedSetup, totalResources } from './helpers';
 
 const SEEDS = [1, 42, 1337, 2024, 99999, 123456789];
 
@@ -92,21 +90,19 @@ describe('5–6 player board (CATAN 5-6 extension)', () => {
 });
 
 describe('5–6 player game setup', () => {
-  it.each([5, 6])('creates a %i-player game with the extended supply and paired turns', (n) => {
+  it.each([5, 6])('creates a %i-player game on the big map with 25 extra resource cards and 9 extra development cards', (n) => {
     const g = createGame({ players: seats(n), seed: 3, firstPlayer: 0 });
     expect(g.board.size).toBe('large');
-    expect(g.paired).toBe(true);
     for (const r of RESOURCES) expect(g.bank[r]).toBe(24);
     expect(g.devDeck).toHaveLength(34);
-    expect(g.devDeck.filter((c) => c === 'knight')).toHaveLength(20);
-    expect(g.devDeck.filter((c) => c === 'victoryPoint')).toHaveLength(5);
-    for (const c of ['roadBuilding', 'yearOfPlenty', 'monopoly'] as const) expect(g.devDeck.filter((x) => x === c)).toHaveLength(3);
+    const count = (c: string) => g.devDeck.filter((x) => x === c).length;
+    expect([count('knight'), count('roadBuilding'), count('yearOfPlenty'), count('monopoly'), count('victoryPoint')]).toEqual([20, 3, 3, 3, 5]);
     expect(g.setup!.order).toHaveLength(n * 2);
   });
 
-  it('keeps the base rules for 3–4 players', () => {
+  it('uses the small map for 4 players', () => {
     const g = createGame({ players: seats(4), seed: 3, firstPlayer: 0 });
-    expect(g.paired).toBe(false);
+    expect(g.board.size).toBe('standard');
     for (const r of RESOURCES) expect(g.bank[r]).toBe(19);
     expect(g.devDeck).toHaveLength(25);
   });
@@ -143,127 +139,17 @@ function rollAndEnd(g: GameState): GameState {
   return must(applyAction(g, { type: 'END_TURN', player: g.currentPlayer }));
 }
 
-describe('paired players turn structure', () => {
-  const six = seats(6);
-
-  it('Player 2 is the third player to the left of Player 1', () => {
-    const g = playedSetup(11, six);
-    expect(g.turnLeader).toBe(0);
-    expect(pairedPartner(g)).toBe(3);
-    expect(pairedPartner(g, 4)).toBe(1);
-    const five = playedSetup(11, seats(5));
-    expect(pairedPartner(five, 4)).toBe(2);
-  });
-
-  it('Player 1 takes a full turn, then Player 2 takes an Action phase with no roll', () => {
-    let g = playedSetup(11, six);
-    expect(g.currentPlayer).toBe(0);
-    expect(g.phase).toBe('roll');
-    g = rollAndEnd(g);
-    // Player 2 now acts: no dice, straight into the Action phase
-    expect(g.currentPlayer).toBe(3);
-    expect(g.pairedTurn).toBe(true);
-    expect(g.phase).toBe('main');
-    expect(g.turnLeader).toBe(0);
-    expect(applyAction(g, { type: 'ROLL_DICE', player: 3 }).ok).toBe(false);
-    // once Player 2 finishes, the dice and markers pass left: Player 1 is now seat 1
-    g = must(applyAction(g, { type: 'END_TURN', player: 3 }));
-    expect(g.currentPlayer).toBe(1);
-    expect(g.pairedTurn).toBe(false);
-    expect(g.phase).toBe('roll');
-    expect(g.turnLeader).toBe(1);
-  });
-
-  it('every seat gets its turn as Player 1 and as Player 2 over a full round', () => {
-    let g = playedSetup(12, six);
-    const asLeader: number[] = [];
-    const asPartner: number[] = [];
-    for (let i = 0; i < 12; i++) {
-      (g.pairedTurn ? asPartner : asLeader).push(g.currentPlayer);
-      g = g.phase === 'roll' ? rollAndEnd(g) : must(applyAction(g, { type: 'END_TURN', player: g.currentPlayer }));
+describe('5–6 player turn order', () => {
+  it.each([5, 6])('passes the dice to the left with %i players', (n) => {
+    let g = playedSetup(11, seats(n));
+    const order: number[] = [];
+    for (let i = 0; i < n; i++) {
+      order.push(g.currentPlayer);
+      expect(g.phase).toBe('roll');
+      g = rollAndEnd(g);
     }
-    expect(asLeader).toEqual([0, 1, 2, 3, 4, 5]);
-    expect(asPartner).toEqual([3, 4, 5, 0, 1, 2]);
-  });
-
-  it('Player 2 may not trade with other players but may trade with the supply and build', () => {
-    let g = playedSetup(13, six);
-    g = rollAndEnd(g);
-    expect(g.currentPlayer).toBe(3);
-    g = setHand(g, 3, { wood: 4, brick: 1, ore: 1, wool: 1, grain: 1 });
-    const offer = applyAction(g, { type: 'PROPOSE_TRADE', player: 3, give: { wood: 1 }, want: { ore: 1 } });
-    expect(offer.ok).toBe(false);
-    if (!offer.ok) expect(offer.error).toMatch(/Player 2/);
-    // supply trade (4:1 or better) is fine
-    const traded = must(applyAction(g, { type: 'MARITIME_TRADE', player: 3, give: 'wood', receive: 'ore', amount: 1 }));
-    expect(traded.players[3].resources.ore).toBe(2);
-    // and so is buying a development card
-    const bought = must(applyAction(traded, { type: 'BUY_DEV_CARD', player: 3 }));
-    expect(bought.players[3].newDevCards).toHaveLength(1);
-  });
-
-  it('Player 1 can still trade with other players, and only the active player may act', () => {
-    let g = playedSetup(14, six);
-    g = must(applyDiceResult(g, 0, [1, 2]));
-    g = setHand(g, 0, { wood: 1 });
-    g = setHand(g, 1, { ore: 1 });
-    g = must(applyAction(g, { type: 'PROPOSE_TRADE', player: 0, give: { wood: 1 }, want: { ore: 1 } }));
-    g = must(applyAction(g, { type: 'RESPOND_TRADE', player: 1, accept: true }));
-    g = must(applyAction(g, { type: 'CONFIRM_TRADE', player: 0, partner: 1 }));
-    expect(g.players[0].resources.ore).toBe(1);
-    expect(applyAction(g, { type: 'END_TURN', player: 3 }).ok).toBe(false);
-  });
-
-  it('development cards bought as Player 2 are playable on your next Action phase', () => {
-    let g = playedSetup(15, six);
-    g = rollAndEnd(g); // seat 3 is Player 2
-    g = setHand(g, 3, { wool: 1, grain: 1, ore: 1 });
-    g = must(applyAction(g, { type: 'BUY_DEV_CARD', player: 3 }));
-    expect(g.players[3].devCards).toHaveLength(0);
-    g = must(applyAction(g, { type: 'END_TURN', player: 3 }));
-    expect(g.players[3].devCards).toHaveLength(1);
-    expect(g.players[3].newDevCards).toHaveLength(0);
-  });
-
-  it('only one development card per Action phase, reset for Player 2', () => {
-    let g = deepClone(playedSetup(16, six));
-    g.players[0].devCards = ['monopoly', 'monopoly'];
-    g.players[3].devCards = ['monopoly', 'monopoly'];
-    g = must(applyAction(g, { type: 'PLAY_MONOPOLY', player: 0, resource: 'ore' }));
-    expect(applyAction(g, { type: 'PLAY_MONOPOLY', player: 0, resource: 'ore' }).ok).toBe(false);
-    g = rollAndEnd(g);
-    expect(g.currentPlayer).toBe(3);
-    g = must(applyAction(g, { type: 'PLAY_MONOPOLY', player: 3, resource: 'ore' })); // Player 2's own card
-    expect(applyAction(g, { type: 'PLAY_MONOPOLY', player: 3, resource: 'ore' }).ok).toBe(false);
-  });
-
-  it('Player 2 wins immediately on reaching 10 VP during their Action phase', () => {
-    let g = deepClone(playedSetup(17, six));
-    g.players[3].devCards = Array(9).fill('victoryPoint');
-    const score = (s: GameState) => s.players[3].devCards.length + s.players[3].newDevCards.length;
-    expect(score(g)).toBe(9);
-    // two starting settlements = 2 VP, so 9 hidden VP cards is already past 10 at the start of Player 2's part
-    g = rollAndEnd(g);
-    expect(g.phase).toBe('gameOver');
-    expect(g.winner).toBe(3);
-  });
-
-  it('does not use paired turns in a 4-player game', () => {
-    let g = playedSetup(18);
-    g = rollAndEnd(g);
-    expect(g.currentPlayer).toBe(1);
-    expect(g.phase).toBe('roll');
-    expect(g.pairedTurn).toBe(false);
-  });
-
-  it('plays old saved games (without paired fields) as before', () => {
-    let g = deepClone(playedSetup(19));
-    delete g.paired;
-    delete g.turnLeader;
-    delete g.pairedTurn;
-    g = rollAndEnd(g);
-    expect(g.currentPlayer).toBe(1);
-    expect(g.phase).toBe('roll');
+    expect(order).toEqual(seats(n).map((_, i) => i));
+    expect(g.currentPlayer).toBe(0);
   });
 });
 
@@ -272,8 +158,7 @@ function playOut(game: GameState, maxSteps = 9000) {
   const memos: AIMemory[] = game.players.map(() => newAIMemory());
   let g = game;
   let steps = 0;
-  let sawPaired = false;
-  const total = 24 * 5;
+  const total = game.board.size === 'large' ? 24 * 5 : 19 * 5;
   while (g.phase !== 'gameOver' && steps < maxSteps) {
     let acted = false;
     for (const id of pendingAIPlayers(g)) {
@@ -281,11 +166,6 @@ function playOut(game: GameState, maxSteps = 9000) {
       if (!action) continue;
       const r = applyAction(g, action);
       if (!r.ok) throw new Error(`${g.players[id].name} tried ${JSON.stringify(action)} in ${g.phase}: ${r.error}`);
-      if (g.pairedTurn) {
-        sawPaired = true;
-        expect(action.type).not.toBe('PROPOSE_TRADE');
-        expect(action.type).not.toBe('ROLL_DICE');
-      }
       recordAIAction(memos[id], g, action);
       g = r.state;
       acted = true;
@@ -298,12 +178,12 @@ function playOut(game: GameState, maxSteps = 9000) {
       const settlements = Object.values(g.buildings).filter((b) => b.owner === p.id && b.kind === 'settlement').length;
       const cities = Object.values(g.buildings).filter((b) => b.owner === p.id && b.kind === 'city').length;
       expect(roads + p.roadsLeft).toBe(PIECE_LIMITS.roads);
-      expect(settlements + p.settlementsLeft).toBe(PIECE_LIMITS.settlements);
+      expect(settlements + cities + p.settlementsLeft).toBe(PIECE_LIMITS.settlements);
       expect(cities + p.citiesLeft).toBe(PIECE_LIMITS.cities);
     }
     steps++;
   }
-  return { game: g, steps, sawPaired };
+  return { game: g, steps };
 }
 
 describe('computer players on the 5–6 player board', () => {
@@ -312,11 +192,10 @@ describe('computer players on the 5–6 player board', () => {
     [5, 22],
     [6, 23],
     [6, 24],
-  ])('play a complete %i-player game with paired turns (seed %i)', (n, seed) => {
-    const { game, sawPaired } = playOut(createGame({ players: seats(n, true), seed }));
+  ])('play a complete %i-player game (seed %i)', (n, seed) => {
+    const { game } = playOut(createGame({ players: seats(n, true), seed }));
     expect(game.phase).toBe('gameOver');
     expect(game.winner).toBe(game.currentPlayer);
-    expect(sawPaired).toBe(true);
     expect(Object.keys(game.buildings).length).toBeGreaterThan(2 * n);
   });
 });

@@ -245,11 +245,7 @@ export function TradePanel({ game }: { game: GameState }) {
         </div>
       )}
       <Section title="Trade with players">
-        {game.pairedTurn ? (
-          <p className="rounded-lg border border-gold-600/30 bg-gold-500/10 px-3 py-2 text-sm text-parchment-200">
-            Paired players rule: during Player 2's Action phase you may only trade with the supply.
-          </p>
-        ) : game.tradeOffer ? (
+        {game.tradeOffer ? (
           <OpenOffer game={game} />
         ) : (
           <OfferBuilder game={game} />

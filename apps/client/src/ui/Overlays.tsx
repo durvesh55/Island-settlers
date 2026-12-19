@@ -6,7 +6,7 @@ export function Toasts() {
   const toasts = useGameStore((s) => s.toasts);
   const dismiss = useGameStore((s) => s.dismissToast);
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-44 z-50 flex flex-col items-center gap-2 px-4 sm:bottom-48">
+    <div className="pointer-events-none fixed inset-x-0 bottom-44 z-50 flex flex-col items-center gap-2 px-4 sm:bottom-48 short:bottom-24">
       <AnimatePresence>
         {toasts.map((t) => (
           <motion.button
@@ -53,7 +53,7 @@ export function SettingsModal() {
     <AnimatePresence>
       {open && (
         <motion.div
-          className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/60 p-4 backdrop-blur-sm"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}

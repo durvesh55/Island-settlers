@@ -33,7 +33,7 @@ export function RulesContent() {
         <li className="flex items-center justify-between gap-3"><span>City (upgrades a settlement)</span><CostList cost={BUILD_COSTS.city} /></li>
         <li className="flex items-center justify-between gap-3"><span>Development card</span><CostList cost={BUILD_COSTS.devCard} /></li>
       </ul>
-      <p className="text-sm text-parchment-300/80">Each player has 15 roads, 5 settlements and 4 cities. Settlements must connect to your roads and be at least two edges from every other settlement.</p>
+      <p className="text-sm text-parchment-300/80">Each player has 15 roads, 5 settlements and 4 cities. <b>Five settlements is the limit for the whole game:</b> upgrading one to a city does not give you a settlement back. Settlements must connect to your roads and be at least two edges from every other settlement.</p>
 
       <H>Rolling a 7 — the robber</H>
       <p>Nothing is produced. Everyone holding more than 7 resource cards discards half (rounded down). The roller must move the robber to a different hex (the desert is allowed), which then produces nothing, and steals one random card from a player with a settlement or city next to it, choosing the victim when there are several. A player with no cards has nothing to steal.</p>
@@ -58,15 +58,9 @@ export function RulesContent() {
       <p><b>Longest Route</b> (2 VP): the first player with a continuous route of at least 5 roads; taken over by anyone who builds a longer one. <b>Largest Army</b> (2 VP): the first player to play 3 knights; taken over by anyone who plays more.</p>
       <p className="text-sm text-parchment-300/80">Only the longest single branch of a route counts. Building a settlement on an opponent's road breaks it. If the holder's road is broken but they are still tied for longest, they keep the card. If several others tie for longest, or nobody has 5+ segments, the tile is set aside until one player is clearly longest.</p>
 
-      <H>5–6 players: the extension</H>
+      <H>5–6 players: a bigger map and more cards</H>
       <p>
-        With 5 or 6 settlers the game uses the <b>CATAN 5-6 extension</b>: a bigger island of <b>30 hexes</b> (6 forests, 5 hills, 5 mountains, 6 fields, 6 pastures and 2 deserts) with 28 number discs and 11 harbors, a supply of <b>24 cards</b> of each
-        resource, and <b>34 development cards</b> (20 Knights, 5 Victory Points, and 3 each of Road Building, Year of Plenty and Monopoly). Players still have 15 roads, 5 settlements and 4 cities, and the setup is the usual snake order.
-      </p>
-      <p>
-        <b>Paired players.</b> A round is: Player 1 takes a normal turn (production, then Action phase). When they finish, <b>Player 2</b> — the third player to their left — takes an extra <b>Action phase</b>: no dice roll, no
-        trading with other players (trading with the supply is fine), but you may build, buy and play one development card. If Player 2 reaches 10 points, they win at once. Then the dice and both markers pass to the left. Development cards you build as Player 2 can be played as Player 1, and the
-        other way round.
+        With 5 or 6 settlers the island grows to <b>30 hexes</b> (6 forests, 5 hills, 5 mountains, 6 fields, 6 pastures and 2 deserts) with 28 number discs and 11 harbors. The supply gets <b>25 more resource cards</b> (5 extra of each, so 24 of each resource), and the development deck gets <b>9 more cards</b>: 6 Knights, 1 Road Building, 1 Year of Plenty and 1 Monopoly, for <b>34</b> in all (20 Knights, 3 Road Building, 3 Year of Plenty, 3 Monopoly, 5 Victory Points). Turns work the same as with 3–4 players.
       </p>
     </div>
   );

@@ -25,7 +25,7 @@ function ResourceCard({ resource, count, gained, gainKey }: { resource: Resource
     <motion.div
       whileHover={{ y: -16, scale: 1.04 }}
       transition={{ type: 'spring', stiffness: 380, damping: 22 }}
-      className="relative h-[128px] w-[92px] shrink-0 rounded-xl p-[5px] sm:h-[148px] sm:w-[108px]"
+      className="relative h-[128px] w-[92px] shrink-0 rounded-xl p-[5px] sm:h-[148px] sm:w-[108px] short:pointer-events-auto short:h-[66px] short:w-[66px] short:p-[3px]"
       style={{
         background: `linear-gradient(160deg, ${t.frame} 0%, ${t.to} 100%)`,
         boxShadow: '0 10px 22px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.35)',
@@ -37,16 +37,16 @@ function ResourceCard({ resource, count, gained, gainKey }: { resource: Resource
         className="flex h-full flex-col items-center rounded-lg border border-black/30 pt-1"
         style={{ background: `radial-gradient(circle at 50% 45%, ${t.from} 0%, ${t.to} 100%)` }}
       >
-        <span className="font-display text-base font-bold drop-shadow sm:text-lg" style={{ color: t.text }}>
+        <span className="font-display text-base font-bold drop-shadow sm:text-lg short:hidden" style={{ color: t.text }}>
           {RESOURCE_LABEL[resource]}
         </span>
-        <img src={RESOURCE_IMG[resource]} alt="" className="mt-1 h-16 w-16 drop-shadow-[0_4px_4px_rgba(0,0,0,.45)] sm:h-20 sm:w-20" draggable={false} />
+        <img src={RESOURCE_IMG[resource]} alt="" className="mt-1 h-16 w-16 drop-shadow-[0_4px_4px_rgba(0,0,0,.45)] sm:h-20 sm:w-20 short:-ml-2 short:mt-0 short:h-11 short:w-11" draggable={false} />
       </div>
       <motion.span
         key={count}
         initial={{ scale: 1.6 }}
         animate={{ scale: 1 }}
-        className="absolute bottom-1.5 right-1.5 rounded-md border border-wood-700/40 bg-parchment-100 px-1.5 font-display text-base font-bold text-wood-900 shadow"
+        className="absolute bottom-1.5 right-1.5 short:bottom-1 short:right-1 rounded-md border border-wood-700/40 bg-parchment-100 px-1.5 font-display text-base font-bold text-wood-900 shadow"
       >
         ×{count}
       </motion.span>

@@ -124,7 +124,7 @@ function checkInvariants(g: GameState, progressPlayed: number) {
     const settlements = Object.values(g.buildings).filter((b) => b.owner === p.id && b.kind === 'settlement').length;
     const cities = Object.values(g.buildings).filter((b) => b.owner === p.id && b.kind === 'city').length;
     expect(roads + p.roadsLeft).toBe(PIECE_LIMITS.roads);
-    expect(settlements + p.settlementsLeft).toBe(PIECE_LIMITS.settlements);
+    expect(settlements + cities + p.settlementsLeft).toBe(PIECE_LIMITS.settlements);
     expect(cities + p.citiesLeft).toBe(PIECE_LIMITS.cities);
   }
   // all 25 development cards accounted for: deck + hands + played knights + played progress cards

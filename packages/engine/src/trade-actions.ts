@@ -48,7 +48,6 @@ function validOfferBundles(give: ResourceBundle | null, want: ResourceBundle | n
 export function proposeTrade(state: GameState, player: number, giveIn: Partial<ResourceBundle>, wantIn: Partial<ResourceBundle>): ActionResult {
   const err = tradeWindow(state);
   if (err) return fail(err);
-  if (state.pairedTurn) return fail('Player 2 may not trade with other players (only with the supply)');
   const give = toBundle(giveIn);
   const want = toBundle(wantIn);
   const bad = validOfferBundles(give, want);

@@ -5,6 +5,7 @@ import {
   PIECE_LIMITS,
   type GameState,
 } from '@island/engine';
+import { ConfirmButton } from '../ConfirmButton';
 import { PLAYER_PALETTE } from '../../lib/colors';
 import { useGameStore, type Panel } from '../../store/useGameStore';
 import { Avatar } from '../Avatar';
@@ -90,25 +91,15 @@ function GamePanel({ game }: { game: GameState }) {
           <button className="btn-wood text-sm" onClick={resetCamera}>
             <CameraIcon width={16} height={16} /> Reset view
           </button>
-          <button
-            className="btn-wood text-sm"
-            onClick={() => {
-              if (window.confirm('Start over on a brand-new island with the same players?')) newIsland();
-            }}
-          >
+          <ConfirmButton className="btn-wood text-sm" confirmText="Click again to start over" onConfirm={newIsland}>
             <ShuffleIcon width={16} height={16} /> New island
-          </button>
+          </ConfirmButton>
           <button className="btn-wood text-sm" onClick={quitToMenu}>
             Main menu
           </button>
-          <button
-            className="btn-wood text-sm"
-            onClick={() => {
-              if (window.confirm('Exit the game?')) exitGame();
-            }}
-          >
+          <ConfirmButton className="btn-wood text-sm" confirmText="Click again to exit" onConfirm={exitGame}>
             Exit game
-          </button>
+          </ConfirmButton>
         </div>
         <p className="mt-2 text-xs text-parchment-300/70">Your game is saved automatically on this device. Drag to orbit, scroll to zoom, right-drag to pan.</p>
       </Section>
@@ -135,7 +126,7 @@ function BuildPanel({ game }: { game: GameState }) {
   const closePanel = useGameStore((s) => s.closePanel);
   const rows = [
     { label: 'Road', cost: BUILD_COSTS.road, left: player.roadsLeft, max: PIECE_LIMITS.roads, note: 'Must connect to your road, settlement or city.' },
-    { label: 'Settlement', cost: BUILD_COSTS.settlement, left: player.settlementsLeft, max: PIECE_LIMITS.settlements, note: 'On your road network, 2+ edges from any building.' },
+    { label: 'Settlement', cost: BUILD_COSTS.settlement, left: player.settlementsLeft, max: PIECE_LIMITS.settlements, note: 'On your road network, 2+ edges from any building. 5 per game: upgrading one does not give it back.' },
     { label: 'City', cost: BUILD_COSTS.city, left: player.citiesLeft, max: PIECE_LIMITS.cities, note: 'Upgrades one of your settlements; produces double.' },
   ];
   return (

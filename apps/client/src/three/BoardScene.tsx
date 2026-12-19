@@ -77,6 +77,9 @@ function Controls({ variant, board }: { variant: 'menu' | 'game'; board: Board }
       scene.fog.near = dist + 6;
       scene.fog.far = dist + 30;
     }
+    // short wide frames: slide the picture down so the banner doesn't cover the top row of hexes
+    if (game && size.width >= 640 && size.height <= 640) camera.setViewOffset(size.width, size.height, 0, -35, size.width, size.height);
+    else camera.clearViewOffset();
     controls.target.copy(target);
     controls.update();
     controls.saveState();

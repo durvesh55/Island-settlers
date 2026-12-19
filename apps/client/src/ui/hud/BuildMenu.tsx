@@ -38,7 +38,7 @@ export function buildAvailability(game: GameState, kind: BuildKind): BuildAvaila
     if (validRoadSpots(game, p.id).length === 0) return { ok: false, reason: 'No legal place for a road' };
   }
   if (kind === 'settlement') {
-    if (p.settlementsLeft <= 0) return { ok: false, reason: 'No settlements left — upgrade one to a city' };
+    if (p.settlementsLeft <= 0) return { ok: false, reason: 'All 5 settlements are used — you can only upgrade them to cities' };
     if (validSettlementSpots(game, p.id).length === 0) return { ok: false, reason: 'No legal corner — extend your roads first' };
   }
   if (kind === 'devCard') {

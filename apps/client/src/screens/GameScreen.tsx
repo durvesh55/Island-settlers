@@ -38,8 +38,8 @@ export function GameScreen() {
 
       <div className="pointer-events-none absolute inset-0">
         {/* left: logo, navigation, drawer */}
-        <div className="absolute bottom-44 left-3 top-[176px] flex flex-col gap-3 sm:bottom-[212px] sm:left-4 sm:top-4">
-          <div className="pointer-events-auto hidden sm:block">
+        <div className="absolute bottom-44 left-3 top-[176px] flex flex-col gap-3 sm:bottom-[212px] sm:left-4 sm:top-4 short:bottom-4 short:z-10">
+          <div className="pointer-events-auto hidden sm:block short:hidden">
             <Logo />
           </div>
           <div className="flex min-h-0 flex-1 items-start gap-3">
@@ -62,7 +62,7 @@ export function GameScreen() {
         </div>
 
         {/* instruction banner, centred over the board */}
-        <div className="absolute left-16 right-3 top-[68px] flex justify-center sm:left-[220px] sm:top-[72px] xl:right-[372px]">
+        <div className="absolute left-16 right-3 top-[68px] flex justify-center sm:left-[220px] sm:top-[72px] xl:right-[372px] short:top-[66px]">
           <StatusBanner game={game} />
         </div>
 
@@ -78,9 +78,9 @@ export function GameScreen() {
         </div>
 
         {/* bottom: resource hand */}
-        <div className="absolute bottom-0 left-0 right-0 flex justify-center px-3 sm:left-[220px] xl:right-[372px]">
+        <div className="absolute bottom-0 left-0 right-0 flex justify-center px-3 sm:left-[220px] xl:right-[372px] short:left-20">
           <div className="flex max-w-full items-end gap-3 pb-3 sm:pb-4">
-            <div className="pointer-events-auto scroll-thin min-w-0 overflow-x-auto px-2 pt-12">
+            <div className="pointer-events-auto scroll-thin min-w-0 overflow-x-auto px-2 pt-12 short:pointer-events-none">
               <ResourceHand game={game} />
             </div>
             <div className="pointer-events-auto shrink-0 pb-1">

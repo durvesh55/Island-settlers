@@ -1,3 +1,4 @@
+import { PIECE_LIMITS } from './constants';
 import { mulberry32Step } from './rng';
 import type { GameState } from './types';
 
@@ -24,6 +25,12 @@ export function cloneState(s: GameState): GameState {
     dice: s.dice ? [s.dice[0], s.dice[1]] : null,
     log: [...s.log],
   };
+}
+
+/** Recount settlements left, for games saved when upgrading to a city still returned the settlement. */
+export function withSettlementLimit(s: GameState): GameState {
+  const built = (id: number) => Object.values(s.buildings).filter((b) => b.owner === id).length;
+  return { ...s, players: s.players.map((p) => ({ ...p, settlementsLeft: Math.max(0, PIECE_LIMITS.settlements - built(p.id)) })) };
 }
 
 export function addLog(s: GameState, text: string, player: number | null = null): void {

@@ -64,7 +64,7 @@ Record the game with `http://localhost:5173/?quick=3&seed=123` so the board is t
 1. **Playing vs the computer** - Single Player, Human/Computer seats, Easy/Normal/Hard
 2. **Playing online with friends** - create a room, share the code, host starts the game, New island
 3. **Pass-and-play** - the "hand the device over" curtain
-4. **5-6 players** - bigger island, and the **paired player** extra Action phase (no dice, no player trading)
+4. **5-6 players** - a bigger island, 5 extra of each resource and 9 extra development cards; turns work the same
 5. **Tips and strategy** - best starting spots, when to build a city, when to buy dev cards
 6. **Controls cheat sheet** - drag/scroll/right-drag camera, `R` roll, `1-4` build, `E` end turn, `Esc` cancel
 

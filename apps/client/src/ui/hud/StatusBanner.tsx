@@ -51,11 +51,6 @@ function promptFor(game: GameState, buildMode: BuildMode | null, rolling: boolea
       return { title: `Road Building — ${game.freeRoads} free road${game.freeRoads === 1 ? '' : 's'} left`, detail: 'Choose a glowing edge connected to your network.' };
     case 'main':
       if (buildMode) return BUILD_PROMPT[buildMode];
-      if (game.pairedTurn)
-        return {
-          title: `${possessive(p.name)} paired Action phase`,
-          detail: 'Player 2 of the pair: build, trade with the supply and play a card — but no dice and no trading with players. End turn (E) passes the dice left.',
-        };
       return { title: `${possessive(p.name)} turn`, detail: 'Trade (T), build (1–3), buy a card (4), play a card, then end your turn (E).' };
     case 'gameOver':
       return { title: `${game.players[game.winner!].name} wins!`, detail: '' };
@@ -89,13 +84,13 @@ export function StatusBanner({ game }: { game: GameState }) {
         initial={{ y: -12, opacity: 0, scale: 0.97 }}
         animate={{ y: 0, opacity: 1, scale: 1 }}
         exit={{ y: 8, opacity: 0 }}
-        className="panel-wood pointer-events-auto flex max-w-xl items-center gap-3 px-4 py-2"
+        className="panel-wood pointer-events-auto flex max-w-xl items-center gap-3 px-4 py-2 short:py-1"
         style={{ borderColor: `${pal.accent}aa` }}
       >
         <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: pal.accent, boxShadow: `0 0 10px ${pal.accent}` }} />
         <div className="min-w-0">
           <div className="font-display text-base leading-tight text-parchment-50 sm:text-lg">{title}</div>
-          {detail && <div className="text-xs leading-snug text-parchment-200/80 sm:text-sm">{detail}</div>}
+          {detail && <div className="text-xs leading-snug text-parchment-200/80 sm:text-sm short:hidden">{detail}</div>}
         </div>
         {canAuto && (
           <button className="btn-wood shrink-0 px-2.5 py-1.5 text-sm" onClick={placeRandom} title="Place on a random legal spot">

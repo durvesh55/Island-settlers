@@ -5,7 +5,6 @@ import {
   MAX_PLAYERS,
   MIN_PLAYERS,
   PIECE_LIMITS,
-  usesPairedTurns,
   type AILevel,
   type DevCardType,
   type PlayerColor,
@@ -117,9 +116,6 @@ export function createGame(config: GameConfig): GameState {
     tradeOffer: null,
     tradeSeq: 0,
     turn: 0,
-    paired: usesPairedTurns(players.length),
-    turnLeader: order[0],
-    pairedTurn: false,
     rngState: rng.state,
     log: [
       { id: 0, text: 'A new island rises from the sea. Setup begins!', player: null },

@@ -201,7 +201,7 @@ function placeHarbors(hexes: HexTile[], edges: Edge[], vertices: Vertex[], rng: 
   });
 }
 
-/** Procedurally generate a full, valid island from a seed: 19 hexes, or 30 for the 5–6 player extension. */
+/** Procedurally generate a full, valid island from a seed: 19 hexes, or 30 for 5–6 players. */
 export function generateBoard(seed: number, size: BoardSize = 'standard'): Board {
   const rng = new Rng(seed);
   const { coords, shiftX } = layout(size);

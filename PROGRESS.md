@@ -32,7 +32,7 @@ piece counts, distance rule). There are also browser end-to-end runs with real m
 | Rolling a 7: discard half above 7 cards, move robber, steal a random card | ✅ | Pulled in from Phase 3 so 7s work correctly |
 | Build road: cost, 15-piece limit, connectivity; opponent settlements break networks | ✅ | |
 | Build settlement: cost, 5-piece limit, distance rule, must touch own road | ✅ | |
-| Build city: cost, 4-piece limit, upgrades own settlement, settlement piece returns | ✅ | |
+| Build city: cost, 4-piece limit, upgrades own settlement | ✅ | House rule: the settlement piece is not returned, so a player places at most 5 settlements per game |
 | Build menu with live affordability and the reason a piece is unavailable | ✅ | Keys `1`–`3`, `Esc` cancels |
 | End turn (`E`), clockwise | ✅ | |
 | Pass-and-play hand-off curtain | ✅ | Can be turned off in Settings |
@@ -103,14 +103,11 @@ follows the 2025 books (wheat, supply, Longest Route).
 | 3–6 players everywhere (local setup, online lobby/server, AI seats), 6 colors | ✅ | `MAX_PLAYERS = 6`; orange and purple added |
 | 30-hex island: rows 3-4-5-6-5-4-3; 6 forest / 5 hills / 5 mountains / 6 fields / 6 pasture / 2 desert | ✅ | `board.ts`, `BOARD_RULES.large` in `constants.ts` |
 | 28 number discs (no 7, 6/8 never adjacent), 11 harbors (6× 3:1 + one 2:1 per resource) | ✅ | tested over several seeds |
-| Supply of 24 cards per resource; 34 development cards (20 Knights, 5 VP, 3 each Road Building / Year of Plenty / Monopoly) | ✅ | |
-| Paired players: after Player 1's turn, the third player to the left takes an extra Action phase | ✅ | `endTurn` in `actions.ts`; `turnLeader`, `pairedTurn` on `GameState` |
-| Player 2: no dice roll, no trading with players (supply is fine), may build, buy and play one card; wins at 10 VP | ✅ | `trade-actions.ts`; Player 1 / 2 markers shown on the player panels |
-| Computer players handle paired turns (never offer player trades as Player 2) | ✅ | 4 full AI games at 5 and 6 players in `large.test.ts` |
+| Extra cards: 24 per resource (+5 each = 25 extra) and 34 development cards (+6 Knights, +1 Road Building, +1 Year of Plenty, +1 Monopoly) | ✅ | `BOARD_RULES.large`; restored 2026-12-19 at the owner's request |
+| Normal turn order, no paired players | ✅ | the paired-players rule was removed 2026-12-12 at the owner's request |
 | Sea/frame, camera, shadows and decorations scale to the 30-hex island | ✅ | `three/Tabletop.tsx`, `three/BoardScene.tsx` |
-| Older saved games (no paired fields) keep working | ✅ | fields are optional |
 
-Quick start: `?quick=5&seed=7` or `?quick=6&ai=5`. `node scripts/paired-check.mjs <outDir>` drives a 5-player game to Player 2's Action phase.
+Quick start: `?quick=5&seed=7` or `?quick=6&ai=5`.
 
 ## Phase 6 — Polish, performance, mobile ⏳
 
@@ -133,7 +130,7 @@ Audited against the 5th-edition *Game Rules & Almanac* (2020). ✅ = implemented
 | Bank shortage: nobody gets that resource unless only 1 player is affected (p.4, 10) | ✅ | `production.ts` |
 | 7: >7 cards discard half (round down) → must move robber to another hex (desert allowed) → steal 1 random card, choose victim if several (p.5, 11) | ✅ | `actions.ts` |
 | Road connects to own road/building; opponent settlement blocks through-connection (p.11, Illus. K) | ✅ | `placement.ts` |
-| Settlement must touch own road; city upgrades own settlement and the settlement returns to supply (p.5–6) | ✅ | `actions.ts` |
+| Settlement must touch own road; city upgrades own settlement (p.5–6) | ✅ | `actions.ts`; house rule: the settlement does **not** return to the supply |
 | Piece limits enforced (p.4) | ✅ | `actions.ts` |
 | Combined trade/build phase, any order after rolling (p.6) | ✅ | `main` phase |
 | Win with 10+ VP during your own turn; points reached off-turn are claimed at the start of your next turn (p.5, 7) | ✅ | `actions.ts` (rule audit fix) |

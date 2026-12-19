@@ -82,9 +82,9 @@ export function PlayerSetup() {
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0 }}
-      className="relative z-10 flex h-full items-center justify-center overflow-y-auto p-4"
+      className="relative z-10 flex h-full items-start justify-center overflow-y-auto p-4"
     >
-      <div className="panel-wood w-full max-w-2xl p-6">
+      <div className="panel-wood my-auto w-full max-w-2xl p-6">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <h1 className="font-display text-4xl text-parchment-50">Gather your settlers</h1>
           <div className="flex rounded-lg border border-gold-600/40 bg-black/30 p-1">
@@ -102,8 +102,7 @@ export function PlayerSetup() {
 
         {players.length > 4 && (
           <p className="mb-3 rounded-lg border border-gold-600/40 bg-gold-500/10 px-3 py-2 text-sm text-parchment-100">
-            <b>5–6 player game:</b> a bigger 30-hex island, and the <b>paired players</b> rule — after each turn, the third player to the left takes an extra Action phase (build and
-            play a card, but no dice and no trading with other players).
+            <b>5–6 player game:</b> a bigger 30-hex island, 25 extra resource cards (24 of each) and 9 extra development cards (6 Knights, 1 Road Building, 1 Year of Plenty, 1 Monopoly). Turns work the same as with 3–4 players.
           </p>
         )}
         <ul className="space-y-3">

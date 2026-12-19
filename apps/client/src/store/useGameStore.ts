@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import {
   applyAction,
   createGame,
+  withSettlementLimit,
   type DevCardType,
   type GameAction,
   type GameEvent,
@@ -606,7 +607,7 @@ export const useGameStore = create<StoreState>((set, get) => {
       const saved = load<SavedGame>(GAME_KEY);
       if (!saved || saved.game?.version !== SAVE_VERSION) return false;
       set({
-        game: saved.game,
+        game: withSettlementLimit(saved.game),
         mode: saved.mode,
         playerConfigs: saved.playerConfigs,
         screen: 'game',

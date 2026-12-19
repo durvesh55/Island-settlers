@@ -3,6 +3,8 @@ export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
     extend: {
+      // landscape phones and small embedded frames (game portals can embed it as small as 800x450)
+      screens: { short: { raw: '(min-width: 640px) and (max-height: 640px)' } },
       fontFamily: {
         display: ['"Alegreya SC"', 'Georgia', 'serif'],
         body: ['"Alegreya Sans"', 'system-ui', 'sans-serif'],

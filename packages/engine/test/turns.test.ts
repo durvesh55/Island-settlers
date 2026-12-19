@@ -9,6 +9,7 @@ import {
   validCitySpots,
   validRoadSpots,
   validSettlementSpots,
+  withSettlementLimit,
   type GameState,
 } from '../src';
 import { deepClone, must, playedSetup, setHand, totalResources } from './helpers';
@@ -192,7 +193,7 @@ describe('building', () => {
     expect(g.players[0].settlementsLeft).toBe(2);
   });
 
-  it('cities upgrade own settlements and return the settlement piece', () => {
+  it('cities upgrade own settlements without returning the settlement piece', () => {
     let g = must(applyDiceResult(playedSetup(34), 0, [1, 1]));
     g = setHand(g, 0, { grain: 2, ore: 3 });
     const mine = validCitySpots(g, 0);
@@ -201,10 +202,37 @@ describe('building', () => {
     expect(applyAction(g, { type: 'BUILD_CITY', player: 0, vertex: theirs }).ok).toBe(false);
     g = must(applyAction(g, { type: 'BUILD_CITY', player: 0, vertex: mine[0] }));
     expect(g.buildings[mine[0]].kind).toBe('city');
-    expect(g.players[0].settlementsLeft).toBe(4);
+    expect(g.players[0].settlementsLeft).toBe(3);
     expect(g.players[0].citiesLeft).toBe(3);
     expect(publicVictoryPoints(g, 0)).toBe(3);
     expect(applyAction(g, { type: 'BUILD_CITY', player: 0, vertex: mine[0] }).ok).toBe(false);
+  });
+
+  it('never allows a 6th settlement, even after upgrading to cities', () => {
+    let g = deepClone(must(applyDiceResult(playedSetup(34), 0, [1, 1])));
+    const openCorner = () => g.board.vertices.find((v) => !g.buildings[v.id] && v.neighbors.every((n) => !g.buildings[n]))!;
+    // give player 0 a road at an open corner, then build there
+    const build = () => {
+      const v = openCorner();
+      const edge = g.board.edges.find((e) => e.vertices.includes(v.id) && g.roads[e.id] === undefined)!;
+      g.roads[edge.id] = 0;
+      g = setHand(g, 0, { wood: 1, brick: 1, wool: 1, grain: 1 });
+      return applyAction(g, { type: 'BUILD_SETTLEMENT', player: 0, vertex: v.id });
+    };
+    for (let i = 0; i < 3; i++) g = must(build());
+    expect(g.players[0].settlementsLeft).toBe(0);
+    for (let i = 0; i < 2; i++) {
+      g = setHand(g, 0, { grain: 2, ore: 3 });
+      g = must(applyAction(g, { type: 'BUILD_CITY', player: 0, vertex: validCitySpots(g, 0)[0] }));
+    }
+    expect(g.players[0].settlementsLeft).toBe(0);
+    const sixth = build();
+    expect(sixth.ok).toBe(false);
+    if (!sixth.ok) expect(sixth.error).toMatch(/All 5 settlements/);
+
+    // a game saved under the old rule (pieces returned) is corrected on load
+    g.players[0].settlementsLeft = 2;
+    expect(withSettlementLimit(g).players.map((p) => p.settlementsLeft)).toEqual([0, 3, 3, 3]);
   });
 });
 

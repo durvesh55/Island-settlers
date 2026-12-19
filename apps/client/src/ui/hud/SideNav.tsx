@@ -18,7 +18,7 @@ export function SideNav() {
   const online = useGameStore((s) => s.mode === 'online');
   const unread = useGameStore((s) => s.chatUnread);
   return (
-    <nav className="panel-wood flex flex-row gap-1 p-1.5 lg:flex-col">
+    <nav className="panel-wood flex flex-row gap-1 p-1.5 lg:flex-col short:flex-col">
       {ITEMS.filter((item) => online || item.id !== 'chat').map(({ id, label, Icon }) => {
         const active = panel === id;
         return (
@@ -41,7 +41,7 @@ export function SideNav() {
               />
             )}
             <Icon className="relative" />
-            <span className="relative hidden lg:inline">{label}</span>
+            <span className="relative hidden lg:inline short:hidden">{label}</span>
             {id === 'chat' && unread > 0 && (
               <span className="absolute -right-1 -top-1 min-w-[18px] rounded-full bg-red-600 px-1 text-center font-sans text-xs text-white" aria-label={`${unread} unread messages`}>
                 {unread > 9 ? '9+' : unread}
